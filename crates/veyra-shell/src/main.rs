@@ -1,5 +1,7 @@
 #![windows_subsystem = "windows"]
 mod view;
+#[cfg(test)]
+mod visual;
 use std::{
     path::{Path, PathBuf},
     ptr::{null, null_mut},
@@ -115,7 +117,6 @@ impl State {
             offset: 0,
         };
         s.pins = s.make_pins();
-        s.refresh();
         s
     }
     fn make_pins(&self) -> Vec<App> {
@@ -400,6 +401,9 @@ fn bars<'a>(engine: &'a Engine, s: &State) -> Result<Vec<Bar<'a>>, &'static str>
     let first = v.first().ok_or("No screen available")?;
     unsafe {
         SetTimer(first.hwnd, 1, 3000, None);
+        if s.focus.remaining(Instant::now()).is_some() {
+            SetTimer(first.hwnd, 3, 1000, None);
+        }
     }
     Ok(v)
 }
@@ -449,6 +453,7 @@ fn run(safe: bool) -> Result<(), &'static str> {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+        let clock = views[0].hwnd;
         let Some(b) = views.iter_mut().find(|v| v.hwnd == h) else {
             continue;
         };
@@ -471,22 +476,27 @@ fn run(safe: bool) -> Result<(), &'static str> {
                     state.index = list;
                     state.loading = false;
                     state.pins = state.make_pins();
-                    state.search();
+                    if views.iter().any(|v| v.panel == Panel::Apps) {
+                        state.search();
+                    }
                     all = true;
                 }
                 all |= state.refresh();
-                all |= state.focus.remaining(Instant::now()).is_some();
-                if state.focus.finish(Instant::now()) {
-                    unsafe {
-                        windows_sys::Win32::System::Diagnostics::Debug::MessageBeep(0);
-                    }
-                }
                 for v in &mut views {
                     if all || os::fullscreen(v.screen) != v.hidden {
                         v.render(&state)?
                     }
                 }
                 continue;
+            }
+            WM_TIMER if w == 3 => {
+                if state.focus.finish(Instant::now()) {
+                    unsafe {
+                        KillTimer(h, 3);
+                        windows_sys::Win32::System::Diagnostics::Debug::MessageBeep(0);
+                    }
+                }
+                all = true;
             }
             WM_TIMER if w == 2 => {}
             WM_MOUSEMOVE | LEAVE => {
@@ -532,11 +542,19 @@ fn run(safe: bool) -> Result<(), &'static str> {
                 b.keyboard = true;
             }
             WM_KEYDOWN => {
-                let len = b.targets.len().max(1);
+                let count = match b.panel {
+                    Panel::Home => 3,
+                    Panel::Quick => QUICK.len(),
+                    Panel::Apps => state.results.len(),
+                    Panel::Closed => b.targets.len(),
+                };
+                let len = count.max(1);
                 b.keyboard = true;
                 match w as u16 {
                     VK_ESCAPE => b.panel(Panel::Closed),
-                    VK_RETURN | VK_SPACE if w as u16 != VK_SPACE || b.panel != Panel::Apps => {
+                    VK_RETURN | VK_SPACE
+                        if count > 0 && (w as u16 != VK_SPACE || b.panel != Panel::Apps) =>
+                    {
                         action = b.targets.get(b.selected).map(|(_, a)| *a)
                     }
                     VK_UP | VK_LEFT => b.selected = (b.selected + len - 1) % len,
@@ -587,6 +605,15 @@ fn run(safe: bool) -> Result<(), &'static str> {
                         b.panel(Panel::Closed)
                     }
                     state.execute(a);
+                    if a == Action::Focus {
+                        unsafe {
+                            if state.focus.remaining(Instant::now()).is_some() {
+                                SetTimer(clock, 3, 1000, None);
+                            } else {
+                                KillTimer(clock, 3);
+                            }
+                        }
+                    }
                     all = true;
                 }
             }

@@ -36,11 +36,15 @@ impl Engine {
                 icons: null_mut(),
             };
             let mut found = 0;
+            // GDI+ owns entries returned from the private collection. Clone
+            // the family before taking responsibility for its destruction.
+            let mut borrowed = null_mut();
             if GdipNewPrivateFontCollection(&mut e.collection) != 0
                 || GdipPrivateAddMemoryFont(e.collection, GEIST.as_ptr().cast(), GEIST.len() as i32)
                     != 0
-                || GdipGetFontCollectionFamilyList(e.collection, 1, &mut e.face, &mut found) != 0
+                || GdipGetFontCollectionFamilyList(e.collection, 1, &mut borrowed, &mut found) != 0
                 || found != 1
+                || GdipCloneFontFamily(borrowed, &mut e.face) != 0
             {
                 return Err("Could not load Geist");
             }
@@ -146,6 +150,15 @@ impl<'a> Surface<'a> {
     }
     pub fn dimensions(&self) -> (i32, i32) {
         (self.size.cx, self.size.cy)
+    }
+    /// Export just the rendered layer for visual regression tests.
+    pub fn snapshot(&self, file: &str) -> bool {
+        let png = windows_sys::core::GUID::from_u128(0x557cf406_1a04_11d3_9a73_0000f81ef32e);
+        let path: Vec<_> = file.encode_utf16().chain([0]).collect();
+        unsafe {
+            GdipFlush(self.g, FlushIntentionSync);
+            GdipSaveImageToFile(self.image.cast(), path.as_ptr(), &png, std::ptr::null()) == 0
+        }
     }
     pub fn rect(&self, [x, y, w, h]: [f32; 4], radius: f32, color: u32) {
         unsafe {
