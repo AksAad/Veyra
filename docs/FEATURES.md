@@ -2,6 +2,21 @@
 
 Benchmark [Smooth 0.6.0](https://github.com/fursonek/smooth/releases/tag/v0.6.0) plus the requested extensions. Each unchecked item is **Not started** unless annotated. **In progress** means partial coverage. **Implemented** means a working code path. **Tested** requires an automated test or recorded exercise. **Verified** requires acceptance on the intended systems. A check means Verified only.
 
+## Preview notes
+
+Tested recovery here covers unchanged Explorer flags after orderly and forced preview termination. The restore command closes VEYRA. No test has hidden Explorer. The watchdog observes only. Settings controls use Windows links. Focus is a countdown only. App discovery covers Start shortcuts and fixed defaults. Display support has been exercised on one desktop at multiple render scales.
+
+| Foundation | State |
+| --- | --- |
+| Windows x64 Cargo workspace, native rendering and message loop | Tested |
+| Dark and light surfaces, 100%, 125% and 150% render factors | Tested |
+| Settings schema, recovery from invalid input and persisted changes | Tested |
+| System theme, accent, high contrast and reduced motion | Implemented |
+| Desktop DPI changes, mixed displays and games | In progress |
+| UI Automation tree and screen reader validation | Not started |
+| Portable ZIP, integrity checks and manual removal | In progress |
+| Installer, optional companion and signed automatic updates | Not started |
+
 ## Additional upstream behavior
 
 - [ ] Reserve work area, intelligent occlusion hide, cursor-origin reveal and fullscreen exemptions
@@ -20,51 +35,49 @@ Benchmark [Smooth 0.6.0](https://github.com/fursonek/smooth/releases/tag/v0.6.0)
 - [ ] Wi-Fi rescan, saved networks, WPA3, external displays, cast shortcut and power changes
 - [ ] In-pill update notes, retained timers, rollback, provenance and clean removal
 
-
 ## 3. COMPLETE SMOOTH FEATURE PARITY
-
 
 ### A. Floating taskbar
 
-- [ ] Floating island-based taskbar.
-- [ ] Pinned applications.
-- [ ] Running application indicators.
+- [ ] Floating island-based taskbar. **Tested**
+- [ ] Pinned applications. **In progress**
+- [ ] Running application indicators. **Implemented**
 - [ ] Drag-and-drop application ordering.
 - [ ] Drag-and-drop island ordering.
-- [ ] Smooth icon hover animations.
+- [ ] Smooth icon hover animations. **Implemented**
 - [ ] Application launch animations.
 - [ ] Window attention indicators.
 - [ ] Live window previews.
 - [ ] Window previews draggable across monitors.
 - [ ] Auto-hide.
 - [ ] Always-hidden and always-visible modes.
-- [ ] Top and bottom positioning.
-- [ ] Multi-monitor support.
-- [ ] Main-monitor-only mode.
-- [ ] Per-monitor running application visibility.
+- [ ] Top and bottom positioning. **Implemented**
+- [ ] Multi-monitor support. **In progress**
+- [ ] Main-monitor-only mode. **Implemented**
+- [ ] Per-monitor running application visibility. **Implemented**
 - [ ] Configurable icon sizes and spacing.
 - [ ] Show desktop functionality.
 - [ ] Notification-area and system tray integration.
 - [ ] Pinned notification-area icons.
-- [ ] Overflow handling.
+- [ ] Overflow handling. **Implemented**
 - [ ] Middle-click application actions.
-- [ ] Right-click application context menus.
-- [ ] Floating panels that do not rearrange taskbar icons.
+- [ ] Right-click application context menus. **In progress**
+- [ ] Floating panels that do not rearrange taskbar icons. **Implemented**
 
 ### B. Start menu and application launcher
 
 - [ ] Replace the conventional Windows Start experience with a native launcher.
-- [ ] Application discovery and indexing.
-- [ ] Search installed applications.
+- [ ] Application discovery and indexing. **In progress**
+- [ ] Search installed applications. **In progress**
 - [ ] Search files.
 - [ ] Search Windows settings.
 - [ ] Web search as an optional integration.
 - [ ] Calculator queries.
-- [ ] Application context menus.
+- [ ] Application context menus. **In progress**
 - [ ] Run as administrator when explicitly requested.
 - [ ] Uninstall shortcuts.
 - [ ] Recently used applications.
-- [ ] Keyboard navigation.
+- [ ] Keyboard navigation. **Implemented**
 - [ ] Search indexing updates when applications are installed or removed.
 
 ### C. Home panel and contextual pill
@@ -72,8 +85,8 @@ Benchmark [Smooth 0.6.0](https://github.com/fursonek/smooth/releases/tag/v0.6.0)
 - [ ] Media player.
 - [ ] Playback controls and seeking.
 - [ ] Live audio visualisation.
-- [ ] Timers.
-- [ ] Focus mode.
+- [ ] Timers. **In progress**
+- [ ] Focus mode. **In progress**
 - [ ] Calendar and upcoming events.
 - [ ] To-do list.
 - [ ] Clipboard stash.
@@ -102,20 +115,20 @@ Benchmark [Smooth 0.6.0](https://github.com/fursonek/smooth/releases/tag/v0.6.0)
 
 ### E. Quick settings
 
-- [ ] Wi-Fi.
-- [ ] Bluetooth.
-- [ ] Audio output selection.
-- [ ] Master volume.
-- [ ] Per-application volume.
-- [ ] Monitor brightness.
+- [ ] Wi-Fi. **In progress**
+- [ ] Bluetooth. **In progress**
+- [ ] Audio output selection. **In progress**
+- [ ] Master volume. **In progress**
+- [ ] Per-application volume. **In progress**
+- [ ] Monitor brightness. **In progress**
 - [ ] HDR brightness where supported.
-- [ ] Power mode.
-- [ ] Night light settings.
+- [ ] Power mode. **In progress**
+- [ ] Night light settings. **In progress**
 - [ ] Colour picker.
 - [ ] Notification-area controls.
 - [ ] Background application icons.
-- [ ] Battery information.
-- [ ] Network information.
+- [ ] Battery information. **In progress**
+- [ ] Network information. **In progress**
 
 ### F. Window switcher
 
@@ -147,10 +160,10 @@ Benchmark [Smooth 0.6.0](https://github.com/fursonek/smooth/releases/tag/v0.6.0)
 ### H. System monitoring islands
 
 - [ ] CPU usage.
-- [ ] Memory usage.
+- [ ] Memory usage. **Tested**
 - [ ] Disk usage and activity.
 - [ ] Network throughput.
-- [ ] Battery.
+- [ ] Battery. **In progress**
 - [ ] Screen time.
 - [ ] Weather.
 - [ ] GitHub activity.
@@ -158,7 +171,6 @@ Benchmark [Smooth 0.6.0](https://github.com/fursonek/smooth/releases/tag/v0.6.0)
 - [ ] Wallpaper and accent colour information.
 
 ## 4. NEW VEYRA FEATURES
-
 
 ### A. Workspace profiles
 
@@ -337,7 +349,7 @@ Benchmark [Smooth 0.6.0](https://github.com/fursonek/smooth/releases/tag/v0.6.0)
 
 ### K. Focus automation
 
-- [ ] Configurable focus sessions.
+- [ ] Configurable focus sessions. **Implemented**
 - [ ] Pomodoro timer.
 - [ ] Application-specific focus rules.
 - [ ] Notification suppression.
@@ -378,24 +390,24 @@ Benchmark [Smooth 0.6.0](https://github.com/fursonek/smooth/releases/tag/v0.6.0)
 
 ## 6. SECURITY AND PRIVACY ARCHITECTURE
 
-- [ ] Local-first architecture.
-- [ ] No telemetry by default.
-- [ ] No mandatory accounts.
-- [ ] No unnecessary network access.
+- [ ] Local-first architecture. **Implemented**
+- [ ] No telemetry by default. **Implemented**
+- [ ] No mandatory accounts. **Implemented**
+- [ ] No unnecessary network access. **Implemented**
 - [ ] Encrypted sensitive local storage.
 - [ ] Windows DPAPI integration.
 - [ ] Secure IPC.
-- [ ] Strict process permissions.
-- [ ] Least-privilege execution.
+- [ ] Strict process permissions. **In progress**
+- [ ] Least-privilege execution. **In progress**
 - [ ] Signed application updates.
 - [ ] Update integrity verification.
 - [ ] Rollback on failed updates.
-- [ ] Dependency vulnerability auditing.
+- [ ] Dependency vulnerability auditing. **In progress**
 - [ ] Explicit integration permissions.
 - [ ] Secure clipboard handling.
-- [ ] No DLL injection.
-- [ ] No modification of Windows system files.
-- [ ] No unnecessary administrator privileges.
+- [ ] No DLL injection. **Implemented**
+- [ ] No modification of Windows system files. **Implemented**
+- [ ] No unnecessary administrator privileges. **Implemented**
 - [ ] Application permissions.
 - [ ] Enabled integrations.
 - [ ] Network activity.
@@ -407,12 +419,12 @@ Benchmark [Smooth 0.6.0](https://github.com/fursonek/smooth/releases/tag/v0.6.0)
 ## 7. WINDOWS TASKBAR RECOVERY AND SYSTEM SAFETY
 
 - [ ] Capture the original Windows taskbar state before attempting replacement.
-- [ ] Provide a separate lightweight watchdog process.
+- [ ] Provide a separate lightweight watchdog process. **In progress**
 - [ ] Restore the original Windows taskbar if VEYRA crashes or exits unexpectedly.
 - [ ] Restore it if VEYRA is terminated through Task Manager.
-- [ ] Provide a manual recovery command.
-- [ ] Provide a safe mode.
-- [ ] Provide a preview mode that runs alongside the original Windows taskbar.
+- [ ] Provide a manual recovery command. **Tested**
+- [ ] Provide a safe mode. **Tested**
+- [ ] Provide a preview mode that runs alongside the original Windows taskbar. **Tested**
 - [ ] Provide an uninstall mechanism that restores Windows to its previous state.
 - [ ] Ensure update failures do not leave the system without a usable taskbar.
-- [ ] Test recovery under abnormal termination conditions.
+- [ ] Test recovery under abnormal termination conditions. **Tested**

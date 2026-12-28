@@ -73,6 +73,7 @@ impl Bar<'_> {
         self.hidden = os::fullscreen(self.screen);
         if self.hidden {
             unsafe {
+                KillTimer(self.hwnd, 2);
                 ShowWindow(self.hwnd, SW_HIDE);
             }
             return Ok(());
@@ -143,6 +144,8 @@ impl Bar<'_> {
             let u = x + 8. + 44. * i as f32;
             let (action, icon, running) = if i == 0 {
                 (Action::Apps, None, false)
+            } else if i == layout.slots as usize && i < s.pins.len() + apps.len() {
+                (Action::Overflow, None, false)
             } else if let Some(pin) = s.pins.get(i - 1) {
                 (Action::Pin(i - 1), pin.icon.as_ref(), false)
             } else {
@@ -176,6 +179,13 @@ impl Bar<'_> {
                         },
                     );
                 }
+            } else if action == Action::Overflow {
+                c.glyph(
+                    [u, y, 44., 46.],
+                    "\u{E712}",
+                    18.,
+                    if hot { p.selected } else { p.ink },
+                )
             } else if let Some(ic) = icon {
                 unsafe { c.icon(ic.raw(), mid - size / 2., center - size / 2., size) }
             } else {

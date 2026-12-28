@@ -43,6 +43,7 @@ enum Panel {
 enum Action {
     Apps,
     Pin(usize),
+    Overflow,
     Switch(usize),
     Home,
     Memory,
@@ -290,6 +291,23 @@ impl<'a> Bar<'a> {
             let menu = CreatePopupMenu();
             let mut pos = POINT::default();
             GetCursorPos(&mut pos);
+            // Native submenus keep every item reachable at compact widths.
+            // Escape access-key markers and prevent titles injecting shortcuts.
+            let label =
+                |text: &str| os::wide(text.replace('&', "&&").replace(['\t', '\r', '\n'], " "));
+            let pinned = CreatePopupMenu();
+            for (i, app) in s.pins.iter().enumerate() {
+                AppendMenuW(pinned, MF_STRING, 100 + i, label(&app.name).as_ptr());
+            }
+            AppendMenuW(menu, MF_POPUP, pinned as usize, w!("Pinned applications"));
+            if !s.running.is_empty() {
+                let windows = CreatePopupMenu();
+                for (i, (window, _)) in s.running.iter().take(32000).enumerate() {
+                    AppendMenuW(windows, MF_STRING, 200 + i, label(&window.title).as_ptr());
+                }
+                AppendMenuW(menu, MF_POPUP, windows as usize, w!("Open windows"));
+            }
+            AppendMenuW(menu, MF_SEPARATOR, 0, null());
             let pin = match hit {
                 Some(Action::Launch(i)) => s.results.get(i),
                 Some(Action::Pin(i)) if i >= 3 => s.pins.get(i),
@@ -341,6 +359,14 @@ impl<'a> Bar<'a> {
             );
             DestroyMenu(menu);
             match cmd {
+                100..=199 => {
+                    s.execute(Action::Pin(cmd as usize - 100));
+                    return false;
+                }
+                200.. => {
+                    s.execute(Action::Switch(cmd as usize - 200));
+                    return false;
+                }
                 1 => s.prefs.theme = Theme::System,
                 2 => s.prefs.theme = Theme::Dark,
                 3 => s.prefs.theme = Theme::Light,
@@ -593,7 +619,7 @@ fn run(safe: bool) -> Result<(), &'static str> {
                         panel
                     });
                 }
-                Action::Customize => {
+                Action::Customize | Action::Overflow => {
                     if b.menu(&mut state, b.targets.get(b.selected).map(|(_, a)| *a)) {
                         views = bars(&engine, &state)?;
                         continue;

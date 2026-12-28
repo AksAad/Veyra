@@ -1,0 +1,23 @@
+VEYRA 0.1.0 Preview 1   |   Windows 11 x64
+
+Extract the ZIP and double-click veyra.exe. This is an unsigned portable
+preview. It always starts in --try mode alongside the Windows taskbar.
+
+Click the four shapes to search Start menu shortcuts. Type, use arrows and
+Enter, or click a result. Page Up and Page Down switch pages. Right-click a
+result to pin it. Restart after installing new apps to update the index.
+
+Click an icon with a dot to activate a running window. Use the date for
+focus and the clock for Windows settings. Right-click the bar for options,
+all windows, or Quit. Escape closes panels.
+
+Run veyra.exe --quit or --restore to close the preview.
+Run veyra.exe --safe-mode after quitting to ignore saved preferences.
+To remove VEYRA, quit and delete the extracted folder. You may also
+remove %LOCALAPPDATA%\Veyra to delete preferences and local logs.
+
+There is no taskbar replacement, installer or automatic updater.
+Read WINDOWS_INTEGRATION.md and SECURITY.md for details.
+
+https://github.com/AksAad/Veyra
+https://github.com/AksAad/Veyra/releases
