@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod commands;
 mod profiles;
 mod view;
 #[cfg(test)]
@@ -82,6 +83,9 @@ enum Input {
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Action {
+    Calculation,
+    Files,
+    SetVolume(u32),
     Open(Panel),
     Pin(usize),
     Switch(usize),
@@ -178,6 +182,7 @@ struct State {
     metrics: os::Metrics,
     volume: Option<u32>,
     brightness: Option<u32>,
+    light_rx: Option<std::sync::mpsc::Receiver<Option<u32>>>,
     today: Day,
     day: Day,
     tab: u8,
@@ -249,6 +254,7 @@ impl State {
             metrics: os::Metrics::default(),
             volume: None,
             brightness: None,
+            light_rx: None,
             today: day,
             day,
             tab: 0,
@@ -320,12 +326,25 @@ impl State {
             .collect()
     }
     fn search(&mut self) {
+        let query = self.query.trim();
+        let query = query.strip_prefix("open ").unwrap_or(query);
+        if commands::resolve(query).is_some() && !self.query.trim().starts_with("open ") {
+            self.results.clear();
+            self.found = 0;
+            self.offset = 0;
+            return;
+        }
         let mut found: Vec<_> = self
             .index
             .iter()
             .filter_map(|p| {
                 let name = p.file_stem()?.to_string_lossy();
-                Some((veyra_core::score(&name, &self.query)?, p))
+                let name = self
+                    .pins
+                    .iter()
+                    .find(|app| app.path == *p)
+                    .map_or(name.as_ref(), |app| app.name.as_str());
+                Some((veyra_core::score(name, query)?, p))
             })
             .collect();
         found.sort_by_key(|(s, _)| *s);
@@ -360,8 +379,26 @@ impl State {
             let _ = tx.send(os::media(command));
         });
     }
+    fn light(&mut self, display: usize, level: Option<u32>) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        self.light_rx = Some(rx);
+        self.brightness = level;
+        std::thread::spawn(move || {
+            let _ = tx.send(os::brightness(display, level));
+        });
+    }
+    fn pending(&self) -> bool {
+        self.media_rx.is_some() || self.weather_rx.is_some() || self.light_rx.is_some()
+    }
     fn receive(&mut self) -> bool {
         let mut changed = false;
+        if let Some(rx) = &self.light_rx
+            && let Ok(v) = rx.try_recv()
+        {
+            self.brightness = v;
+            self.light_rx = None;
+            changed = true;
+        }
         if let Some(rx) = &self.weather_rx
             && let Ok(f) = rx.try_recv()
         {
@@ -601,6 +638,9 @@ fn bars<'a>(engine: &'a Engine, s: &State) -> Result<Vec<Bar<'a>>, &'static str>
     let first = v.first().ok_or("No screen available")?;
     unsafe {
         SetTimer(first.hwnd, 1, 3000, None);
+        if s.pending() {
+            SetTimer(first.hwnd, 4, 160, None);
+        }
         if s.focus.remaining(Instant::now()).is_some() {
             SetTimer(first.hwnd, 3, 1000, None);
         }
@@ -718,7 +758,7 @@ fn run(safe: bool) -> Result<(), &'static str> {
             }
             WM_TIMER if w == 4 => {
                 all = state.receive();
-                if state.media_rx.is_none() && state.weather_rx.is_none() {
+                if !state.pending() {
                     unsafe {
                         KillTimer(clock, 4);
                     }
@@ -864,6 +904,14 @@ fn run(safe: bool) -> Result<(), &'static str> {
                     VK_RETURN if b.panel == Panel::Home && state.input != Input::None => {
                         action = Some(Action::Submit)
                     }
+                    VK_RETURN
+                        if b.panel == Panel::Apps
+                            && !state.query.is_empty()
+                            && state.results.is_empty()
+                            && commands::resolve(&state.query).is_none() =>
+                    {
+                        continue;
+                    }
                     VK_RETURN | VK_SPACE
                         if count > 0
                             && (w as u16 != VK_SPACE
@@ -920,7 +968,7 @@ fn run(safe: bool) -> Result<(), &'static str> {
                             }
                             Panel::Quick => {
                                 state.volume = os::volume(None);
-                                state.brightness = os::brightness(b.screen, None);
+                                state.light(b.screen.id as usize, None);
                             }
                             Panel::Home => {
                                 state.day = state.today;
@@ -983,7 +1031,28 @@ fn run(safe: bool) -> Result<(), &'static str> {
                         .into()
                     }
                 }
+                Action::Calculation => {
+                    if let Some(value) = commands::calc(&state.query) {
+                        state.notice = if unsafe { os::copy_text(h, &value) } {
+                            format!("Copied {value}")
+                        } else {
+                            "Clipboard busy".into()
+                        }
+                    }
+                }
+                Action::SetVolume(level) => {
+                    state.volume = os::volume(Some(level));
+                    if state.volume.is_some() {
+                        b.panel(Panel::Closed)
+                    } else {
+                        state.notice = "Volume unavailable".into()
+                    }
+                }
                 Action::Timer(minutes) => {
+                    if b.panel == Panel::Apps {
+                        state.focus = Default::default();
+                        b.panel(Panel::Closed);
+                    }
                     state.focus.toggle(minutes);
                     all = true;
                     unsafe {
@@ -1018,8 +1087,8 @@ fn run(safe: bool) -> Result<(), &'static str> {
                     };
                     if volume {
                         state.volume = os::volume(value)
-                    } else {
-                        state.brightness = os::brightness(b.screen, value)
+                    } else if state.light_rx.is_none() {
+                        state.light(b.screen.id as usize, value)
                     }
                 }
                 Action::WeatherRefresh => state.fetch(),
@@ -1113,6 +1182,7 @@ fn run(safe: bool) -> Result<(), &'static str> {
                 },
                 _ => {
                     let target = match a {
+                        Action::Files => commands::file_search(&state.query),
                         Action::Pin(i) => state.pins.get(i).map(|p| p.path.clone()),
                         Action::Launch(i) => state.results.get(i).map(|p| p.path.clone()),
                         Action::Recent(i) => state.recent.get(i).map(|p| p.path.clone()),
@@ -1126,7 +1196,7 @@ fn run(safe: bool) -> Result<(), &'static str> {
                     }
                 }
             }
-            if state.media_rx.is_some() || state.weather_rx.is_some() {
+            if state.pending() {
                 unsafe {
                     SetTimer(clock, 4, 160, None);
                 }
@@ -1143,6 +1213,9 @@ fn run(safe: bool) -> Result<(), &'static str> {
     Ok(())
 }
 fn main() {
+    if os::setup::handle("Veyra") {
+        return;
+    }
     let args: Vec<_> = std::env::args().skip(1).collect();
     let Some(mode) = veyra_core::parse(&args) else {
         os::alert("Use --try, --safe-mode, --restore or --quit. Explorer replacement is disabled.");

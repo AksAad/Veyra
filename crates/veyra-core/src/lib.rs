@@ -46,12 +46,10 @@ pub struct Settings {
     pub pins: Vec<PathBuf>,
     pub pin_order: Vec<PathBuf>,
     pub city: Option<String>,
-    pub clipboard: bool,
     pub desktop_only: bool,
     pub cpu: bool,
     pub disk: bool,
     pub weather: Option<[i32; 2]>,
-    pub accent_from_system: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -67,11 +65,9 @@ impl Default for Settings {
             pin_order: vec![],
             city: None,
             weather: None,
-            clipboard: false,
             desktop_only: true,
             cpu: true,
             disk: true,
-            accent_from_system: false,
         }
     }
 }

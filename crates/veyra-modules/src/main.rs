@@ -166,6 +166,9 @@ fn run(h: HWND) -> Result<(), &'static str> {
     }
 }
 fn main() {
+    if os::setup::handle("Veyra Modules") {
+        return;
+    }
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         let existing = FindWindowW(CLASS, null());

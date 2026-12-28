@@ -223,7 +223,20 @@ pub fn current_desktop(windows: &mut Vec<Window>) {
         }
     }
 }
-pub fn brightness(screen: Screen, set: Option<u32>) -> Option<u32> {
+pub fn brightness(display: usize, set: Option<u32>) -> Option<u32> {
+    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
+    let displays = screens();
+    let screen = displays.iter().find(|s| s.id as usize == display)?;
+    if displays.len() == 1 && unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok() {
+        let level = internal::brightness(set);
+        unsafe { CoUninitialize() };
+        if level.is_some() {
+            return level;
+        }
+    }
+    physical(*screen, set)
+}
+fn physical(screen: Screen, set: Option<u32>) -> Option<u32> {
     unsafe {
         let mut count = 0;
         if GetNumberOfPhysicalMonitorsFromHMONITOR(screen.id, &mut count) == 0 || count != 1 {

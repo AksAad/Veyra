@@ -18,7 +18,7 @@ impl Profiles {
         };
         let slots = std::array::from_fn(|i| {
             let default = Settings {
-                top: i == 1,
+                top: false,
                 primary_only: i == 4,
                 cpu: i != 4,
                 disk: i == 1 || i == 0,

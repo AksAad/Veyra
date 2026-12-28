@@ -18,8 +18,18 @@ fn capture() {
     let mut state = State::new(true);
     state.volume = os::volume(None);
     let mut screen = os::screens().into_iter().find(|m| m.primary).unwrap();
+    state.brightness = std::thread::spawn({
+        let id = screen.id as usize;
+        move || os::brightness(id, None)
+    })
+    .join()
+    .unwrap();
+    println!("Brightness supported {}", state.brightness.is_some());
     state.search();
-    state.metrics.sample();
+    for _ in 0..14 {
+        state.metrics.sample();
+        std::thread::sleep(std::time::Duration::from_millis(75));
+    }
     let dir = "../../docs/screens";
     std::fs::create_dir_all(dir).unwrap();
     for (name, theme, scale, panel) in [
@@ -38,6 +48,37 @@ fn capture() {
         state.prefs.theme = theme;
         let mut bar = Bar::create(&engine, screen).unwrap();
         bar.render(&state).unwrap();
+        // Exercise the actual button rectangles as both pointer and keyboard targets.
+        // Repeated actions (the clock and the Home pill) must stay distinct.
+        let work = [
+            (screen.work.right - screen.work.left) as f32 / scale,
+            (screen.work.bottom - screen.work.top) as f32 / scale,
+        ];
+        for i in 0..bar.targets.len() {
+            let ([x, y, w, h], action) = bar.targets[i];
+            let pointer = (((x + w * 0.5) * scale).round() as isize)
+                | ((((y + h * 0.5) * scale).round() as isize) << 16);
+            assert_eq!(bar.hit(pointer), Some(action), "{name} target {i}");
+            let expected = bar.last_origin + x + w * 0.5;
+            bar.anchor = -1.;
+            bar.locate(Some(pointer));
+            assert!((bar.anchor - expected).abs() < 0.01);
+            bar.selected = i;
+            bar.anchor = -1.;
+            bar.locate(None);
+            assert!((bar.anchor - expected).abs() < 0.01);
+            if let Action::Open(menu) = action {
+                let flyout = veyra_core::Popup::place(work, bar.anchor, menu.size(), false);
+                assert!((flyout.top + flyout.height - (work[1] - 74.)).abs() < 0.01);
+                let center = flyout.left + flyout.width / 2.;
+                assert!(
+                    (center - expected).abs() < 0.01
+                        || (flyout.left - 16.).abs() < 0.01
+                        || (flyout.left + flyout.width + 16. - work[0]).abs() < 0.01
+                );
+            }
+        }
+        bar.selected = 0;
         let original: Vec<_> = bar
             .targets
             .iter()
@@ -58,6 +99,7 @@ fn capture() {
         bar.panel(panel);
         bar.render(&state).unwrap();
         assert!(!bar.hidden);
+        assert_eq!(bar.targets.len() - bar.panel_count, original.len());
         for (([x, _, _, _], a), (old, action)) in
             bar.targets[bar.panel_count..].iter().zip(original)
         {

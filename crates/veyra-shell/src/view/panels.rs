@@ -8,7 +8,7 @@ impl Ui<'_, '_> {
         self.text(
             [66., 18., 536., 48.],
             if s.query.is_empty() {
-                "Search apps"
+                "Search apps or type a command"
             } else {
                 &s.query
             },
@@ -19,6 +19,23 @@ impl Ui<'_, '_> {
                 p.ink
             },
         );
+        let command = commands::resolve(&s.query);
+        if let Some((label, act)) = &command {
+            let b = [18., 320., 604., 50.];
+            let hot = self.hit(b, *act);
+            self.c.rect(b, 14., if hot { p.hot } else { p.fade });
+            self.glyph([24., 320., 44., 50.], "\u{E974}", 16., p.accent);
+            self.text(
+                [70., 320., 526., 50.],
+                if s.notice.is_empty() {
+                    label
+                } else {
+                    &s.notice
+                },
+                13.,
+                p.ink,
+            );
+        }
         let results = |ui: &mut Self| {
             for (i, app) in s.results.iter().enumerate() {
                 ui.cell(i, 318., app, Action::Launch(i));
@@ -62,7 +79,7 @@ impl Ui<'_, '_> {
         if s.query.is_empty() {
             results(self)
         }
-        if s.results.is_empty() {
+        if s.results.is_empty() && command.is_none() {
             self.center(
                 [18., 370., 604., 44.],
                 if s.loading {
@@ -482,6 +499,9 @@ impl Ui<'_, '_> {
                 if self.hover == Some(cmd) {
                     self.center([293., y, 68., 38.], &format!("{level}%"), 11., p.ink)
                 }
+            } else if cmd == Action::Brightness && s.light_rx.is_some() {
+                self.glyph([17., y, 38., 38.], icon, 15., p.ink);
+                self.text([61., y, 260., 38.], "Reading brightness…", 11., p.secondary);
             } else {
                 self.hit(b, Action::Setting(fallback));
                 self.glyph([17., y, 38., 38.], icon, 15., p.ink);
