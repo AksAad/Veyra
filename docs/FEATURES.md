@@ -4,7 +4,7 @@ Benchmark [Smooth 0.6.0](https://github.com/fursonek/smooth/releases/tag/v0.6.0)
 
 ## Preview notes
 
-Tested recovery here covers unchanged Explorer flags after orderly and forced preview termination. The restore command closes VEYRA. No test has hidden Explorer. The watchdog observes only. Settings controls use Windows links. Focus is a countdown only. App discovery covers Start shortcuts and fixed defaults. Display support has been exercised on one desktop at multiple render scales.
+Tested recovery here covers unchanged Explorer flags after orderly and forced preview termination. The restore command closes VEYRA. No test has hidden Explorer. The watchdog observes only. Volume and supported brightness have native controls. Other settings open Windows pages. Focus tracks completed countdowns. Stash only captures text by explicit request. The launcher includes commands while focused. File searches open Windows Search. No global shortcuts are intercepted. App discovery covers Start shortcuts and fixed defaults. Display support has been exercised on one desktop at multiple render scales.
 
 | Foundation | State |
 | --- | --- |
@@ -14,8 +14,9 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 | System theme, accent, high contrast and reduced motion | Implemented |
 | Desktop DPI changes, mixed displays and games | In progress |
 | UI Automation tree and screen reader validation | Not started |
-| Portable ZIP, integrity checks and manual removal | In progress |
-| Installer, optional companion and signed automatic updates | Not started |
+| Portable ZIP, integrity checks and manual removal | Tested |
+| Per-user setup in a temporary directory and standalone companion | Tested |
+| Signed automatic updates | Not started |
 
 ## Additional upstream behavior
 
@@ -40,9 +41,9 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 ### A. Floating taskbar
 
 - [ ] Floating island-based taskbar. **Tested**
-- [ ] Pinned applications. **In progress**
+- [ ] Pinned applications. **Implemented**
 - [ ] Running application indicators. **Implemented**
-- [ ] Drag-and-drop application ordering.
+- [ ] Drag-and-drop application ordering. **Implemented**
 - [ ] Drag-and-drop island ordering.
 - [ ] Smooth icon hover animations. **Implemented**
 - [ ] Application launch animations.
@@ -60,57 +61,57 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 - [ ] Notification-area and system tray integration.
 - [ ] Pinned notification-area icons.
 - [ ] Overflow handling. **Implemented**
-- [ ] Middle-click application actions.
+- [ ] Middle-click application actions. **Implemented**
 - [ ] Right-click application context menus. **In progress**
-- [ ] Floating panels that do not rearrange taskbar icons. **Implemented**
+- [ ] Floating panels that do not rearrange taskbar icons. **Tested**
 
 ### B. Start menu and application launcher
 
-- [ ] Replace the conventional Windows Start experience with a native launcher.
+- [ ] Replace the conventional Windows Start experience with a native launcher. **In progress**
 - [ ] Application discovery and indexing. **In progress**
 - [ ] Search installed applications. **In progress**
-- [ ] Search files.
-- [ ] Search Windows settings.
+- [ ] Search files. **In progress**
+- [ ] Search Windows settings. **Implemented**
 - [ ] Web search as an optional integration.
-- [ ] Calculator queries.
+- [ ] Calculator queries. **Tested**
 - [ ] Application context menus. **In progress**
 - [ ] Run as administrator when explicitly requested.
 - [ ] Uninstall shortcuts.
-- [ ] Recently used applications.
+- [ ] Recently used applications. **Implemented**
 - [ ] Keyboard navigation. **Implemented**
 - [ ] Search indexing updates when applications are installed or removed.
 
 ### C. Home panel and contextual pill
 
-- [ ] Media player.
-- [ ] Playback controls and seeking.
+- [ ] Media player. **Implemented**
+- [ ] Playback controls and seeking. **Implemented**
 - [ ] Live audio visualisation.
 - [ ] Timers. **In progress**
 - [ ] Focus mode. **In progress**
-- [ ] Calendar and upcoming events.
-- [ ] To-do list.
-- [ ] Clipboard stash.
+- [ ] Calendar and upcoming events. **Implemented**
+- [ ] To-do list. **Implemented**
+- [ ] Clipboard stash. **Implemented**
 - [ ] Dropped file storage.
 - [ ] Notifications.
 - [ ] Login-code detection.
 - [ ] Microphone and camera activity indicators.
 - [ ] Application and agent notifications.
-- [ ] Weather as an optional integration.
+- [ ] Weather as an optional integration. **Implemented**
 - [ ] AI usage and subscription limits.
 - [ ] GitHub activity.
 
 ### D. Clipboard manager
 
-- [ ] Clipboard history.
-- [ ] Text, image, link and file support.
-- [ ] Search clipboard history.
+- [ ] Clipboard history. **In progress**
+- [ ] Text, image, link and file support. **In progress**
+- [ ] Search clipboard history. **Implemented**
 - [ ] Pin clipboard entries.
 - [ ] Filter by content type.
-- [ ] Copy without immediately pasting.
+- [ ] Copy without immediately pasting. **Implemented**
 - [ ] Drag clipboard items into other applications.
 - [ ] Configurable retention.
-- [ ] Persistent local storage.
-- [ ] Sensitive clipboard exclusion.
+- [ ] Persistent local storage. **Implemented**
+- [ ] Sensitive clipboard exclusion. **In progress**
 - [ ] Password-manager privacy detection where supported.
 
 ### E. Quick settings
@@ -118,7 +119,7 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 - [ ] Wi-Fi. **In progress**
 - [ ] Bluetooth. **In progress**
 - [ ] Audio output selection. **In progress**
-- [ ] Master volume. **In progress**
+- [ ] Master volume. **Implemented**
 - [ ] Per-application volume. **In progress**
 - [ ] Monitor brightness. **In progress**
 - [ ] HDR brightness where supported.
@@ -133,11 +134,11 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 ### F. Window switcher
 
 - [ ] Live application previews.
-- [ ] Window titles and application icons.
-- [ ] Keyboard navigation.
-- [ ] Mouse navigation.
-- [ ] Multi-monitor awareness.
-- [ ] Window selection.
+- [ ] Window titles and application icons. **Implemented**
+- [ ] Keyboard navigation. **Implemented**
+- [ ] Mouse navigation. **Implemented**
+- [ ] Multi-monitor awareness. **Implemented**
+- [ ] Window selection. **Implemented**
 - [ ] Dragging windows from previews.
 - [ ] Configurable keyboard shortcuts.
 - [ ] Ability to restore the original Windows Alt+Tab behaviour.
@@ -151,21 +152,21 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 - [ ] Notification filtering.
 - [ ] Notification dismissal.
 - [ ] Application-specific notification preferences.
-- [ ] Media session integration.
-- [ ] Play, pause, skip and seeking.
+- [ ] Media session integration. **Implemented**
+- [ ] Play, pause, skip and seeking. **Implemented**
 - [ ] Microphone and camera activity indicators.
 - [ ] Login-code detection and copying.
 - [ ] Optional AI agent notifications.
 
 ### H. System monitoring islands
 
-- [ ] CPU usage.
+- [ ] CPU usage. **Tested**
 - [ ] Memory usage. **Tested**
-- [ ] Disk usage and activity.
-- [ ] Network throughput.
+- [ ] Disk usage and activity. **In progress**
+- [ ] Network throughput. **Tested**
 - [ ] Battery. **In progress**
 - [ ] Screen time.
-- [ ] Weather.
+- [ ] Weather. **Implemented**
 - [ ] GitHub activity.
 - [ ] AI usage limits.
 - [ ] Wallpaper and accent colour information.
@@ -174,51 +175,51 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 
 ### A. Workspace profiles
 
-- [ ] Coding.
-- [ ] Gaming.
-- [ ] Studying.
-- [ ] Work.
-- [ ] Personal.
+- [ ] Coding. **Implemented**
+- [ ] Gaming. **Implemented**
+- [ ] Studying. **Implemented**
+- [ ] Work. **Implemented**
+- [ ] Personal. **Implemented**
 - [ ] Custom.
-- [ ] Taskbar layout.
-- [ ] Pinned applications.
-- [ ] Widget configuration.
+- [ ] Taskbar layout. **Implemented**
+- [ ] Pinned applications. **Implemented**
+- [ ] Widget configuration. **In progress**
 - [ ] Application shortcuts.
-- [ ] Theme and accent colour.
+- [ ] Theme and accent colour. **Implemented**
 - [ ] Window arrangement.
-- [ ] Preferred monitor configuration.
+- [ ] Preferred monitor configuration. **In progress**
 - [ ] Notification preferences.
-- [ ] Focus settings.
+- [ ] Focus settings. **Implemented**
 - [ ] Automation rules.
-- [ ] Profiles must be manually toggleable.
-- [ ] Switching profiles should be instant wherever possible.
+- [ ] Profiles must be manually toggleable. **Implemented**
+- [ ] Switching profiles should be instant wherever possible. **In progress**
 - [ ] Users must be able to edit, duplicate, delete and reorder profiles.
-- [ ] Profiles should persist across restarts.
+- [ ] Profiles should persist across restarts. **Implemented**
 - [ ] Support optional automatic profile activation.
-- [ ] Profile activation must never unexpectedly terminate applications.
-- [ ] Provide a profile switcher directly from the taskbar.
+- [ ] Profile activation must never unexpectedly terminate applications. **Implemented**
+- [ ] Provide a profile switcher directly from the taskbar. **Implemented**
 
 ### B. Virtual desktop awareness
 
-- [ ] Detect the currently active virtual desktop.
-- [ ] Identify which windows belong to each desktop.
-- [ ] Display only relevant applications when configured.
+- [ ] Detect the currently active virtual desktop. **In progress**
+- [ ] Identify which windows belong to each desktop. **In progress**
+- [ ] Display only relevant applications when configured. **Implemented**
 - [ ] Support desktop-specific pinned applications and layouts.
 - [ ] Maintain independent workspace configurations.
-- [ ] Detect desktop switching.
+- [ ] Detect desktop switching. **In progress**
 - [ ] Update taskbar indicators immediately.
 - [ ] Provide clear visual distinction between current and inactive desktops.
 
 ### C. Advanced window snapping
 
 - [ ] Custom snapping layouts.
-- [ ] Split-screen layouts.
+- [ ] Split-screen layouts. **Implemented**
 - [ ] Three-column and four-column layouts.
 - [ ] Custom grid layouts.
 - [ ] Drag-to-snap zones.
 - [ ] Snap previews.
 - [ ] Keyboard-based window positioning.
-- [ ] Multi-monitor snapping.
+- [ ] Multi-monitor snapping. **In progress**
 - [ ] Save and restore layouts.
 - [ ] Workspace-specific layouts.
 - [ ] Application-specific preferred positions.
@@ -226,21 +227,21 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 
 ### D. Global command palette
 
-- [ ] Installed applications.
-- [ ] Files and folders.
-- [ ] Windows settings.
-- [ ] System actions.
-- [ ] Workspace profiles.
-- [ ] Window management actions.
-- [ ] Quick settings.
+- [ ] Installed applications. **In progress**
+- [ ] Files and folders. **In progress**
+- [ ] Windows settings. **Implemented**
+- [ ] System actions. **In progress**
+- [ ] Workspace profiles. **Implemented**
+- [ ] Window management actions. **In progress**
+- [ ] Quick settings. **Implemented**
 - [ ] Clipboard history.
 - [ ] Automation commands.
 - [ ] Plugins.
 - [ ] Developer integrations.
-- [ ] Fuzzy search.
+- [ ] Fuzzy search. **Implemented**
 - [ ] Recent commands.
 - [ ] Command history.
-- [ ] Keyboard-first navigation.
+- [ ] Keyboard-first navigation. **Implemented**
 - [ ] User-defined commands.
 - [ ] Command categories.
 - [ ] Configurable shortcuts.
@@ -277,13 +278,13 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 
 ### F. Network monitor
 
-- [ ] Current download and upload speeds.
-- [ ] Network adapter information.
+- [ ] Current download and upload speeds. **Tested**
+- [ ] Network adapter information. **Implemented**
 - [ ] Active network connections.
 - [ ] Per-process network usage where supported.
 - [ ] Bandwidth consumption.
 - [ ] Connection history.
-- [ ] Network activity indicators.
+- [ ] Network activity indicators. **Implemented**
 - [ ] Configurable network usage alerts.
 
 ### G. Custom gestures
@@ -330,17 +331,17 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 
 ### J. Device dashboard
 
-- [ ] CPU model and utilisation.
+- [ ] CPU model and utilisation. **In progress**
 - [ ] Per-core CPU utilisation where supported.
-- [ ] RAM usage.
+- [ ] RAM usage. **Tested**
 - [ ] GPU utilisation.
 - [ ] GPU temperature where supported.
 - [ ] CPU temperature where supported.
-- [ ] Storage capacity.
+- [ ] Storage capacity. **Tested**
 - [ ] Disk activity.
 - [ ] Battery health where exposed.
 - [ ] Battery charging state.
-- [ ] Network throughput.
+- [ ] Network throughput. **Tested**
 - [ ] Display information.
 - [ ] Refresh rate.
 - [ ] Resolution.
@@ -350,13 +351,13 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 ### K. Focus automation
 
 - [ ] Configurable focus sessions. **Implemented**
-- [ ] Pomodoro timer.
+- [ ] Pomodoro timer. **In progress**
 - [ ] Application-specific focus rules.
 - [ ] Notification suppression.
 - [ ] Automatic workspace switching.
 - [ ] Focus schedules.
 - [ ] Break reminders.
-- [ ] Focus session statistics.
+- [ ] Focus session statistics. **Implemented**
 - [ ] Optional integration with Windows Do Not Disturb settings.
 - [ ] Launching VS Code activates Coding mode.
 - [ ] Launching a game activates Gaming mode.
@@ -365,28 +366,28 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 
 ## 5. OPTIONAL YASB-STYLE COMPANION SUBTOOL
 
-- [ ] Secondary monitor status bars.
-- [ ] CPU/RAM/GPU widgets.
-- [ ] Network monitoring.
+- [ ] Secondary monitor status bars. **Implemented**
+- [ ] CPU/RAM/GPU widgets. **In progress**
+- [ ] Network monitoring. **Implemented**
 - [ ] Weather.
 - [ ] Media controls.
-- [ ] Calendar.
-- [ ] Clock.
+- [ ] Calendar. **In progress**
+- [ ] Clock. **Implemented**
 - [ ] GitHub activity.
 - [ ] Developer status.
-- [ ] Battery information.
-- [ ] Custom text and indicators.
-- [ ] Custom user-defined widgets.
-- [ ] Independently installable and removable.
-- [ ] Entirely Rust-native.
-- [ ] No Python runtime dependency.
-- [ ] No Electron or browser-based UI.
-- [ ] Communicates with VEYRA through a documented, secure IPC interface.
-- [ ] Has its own configuration system.
-- [ ] Supports user-created themes and layouts.
-- [ ] Allows widgets to be enabled, disabled and reordered.
-- [ ] Can operate independently in a limited mode if the primary application is closed.
-- [ ] Does not duplicate core taskbar functionality unnecessarily.
+- [ ] Battery information. **Implemented**
+- [ ] Custom text and indicators. **Implemented**
+- [ ] Custom user-defined widgets. **In progress**
+- [ ] Independently installable and removable. **Implemented**
+- [ ] Entirely Rust-native. **Tested**
+- [ ] No Python runtime dependency. **Tested**
+- [ ] No Electron or browser-based UI. **Tested**
+- [ ] Communicates with VEYRA through a documented, secure IPC interface. **Tested**
+- [ ] Has its own configuration system. **Implemented**
+- [ ] Supports user-created themes and layouts. **Implemented**
+- [ ] Allows widgets to be enabled, disabled and reordered. **Implemented**
+- [ ] Can operate independently in a limited mode if the primary application is closed. **Tested**
+- [ ] Does not duplicate core taskbar functionality unnecessarily. **Implemented**
 
 ## 6. SECURITY AND PRIVACY ARCHITECTURE
 
@@ -394,17 +395,17 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 - [ ] No telemetry by default. **Implemented**
 - [ ] No mandatory accounts. **Implemented**
 - [ ] No unnecessary network access. **Implemented**
-- [ ] Encrypted sensitive local storage.
-- [ ] Windows DPAPI integration.
-- [ ] Secure IPC.
+- [ ] Encrypted sensitive local storage. **Tested**
+- [ ] Windows DPAPI integration. **Tested**
+- [ ] Secure IPC. **In progress**
 - [ ] Strict process permissions. **In progress**
 - [ ] Least-privilege execution. **In progress**
 - [ ] Signed application updates.
 - [ ] Update integrity verification.
 - [ ] Rollback on failed updates.
 - [ ] Dependency vulnerability auditing. **In progress**
-- [ ] Explicit integration permissions.
-- [ ] Secure clipboard handling.
+- [ ] Explicit integration permissions. **In progress**
+- [ ] Secure clipboard handling. **In progress**
 - [ ] No DLL injection. **Implemented**
 - [ ] No modification of Windows system files. **Implemented**
 - [ ] No unnecessary administrator privileges. **Implemented**
@@ -425,6 +426,6 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 - [ ] Provide a manual recovery command. **Tested**
 - [ ] Provide a safe mode. **Tested**
 - [ ] Provide a preview mode that runs alongside the original Windows taskbar. **Tested**
-- [ ] Provide an uninstall mechanism that restores Windows to its previous state.
+- [ ] Provide an uninstall mechanism that restores Windows to its previous state. **In progress**
 - [ ] Ensure update failures do not leave the system without a usable taskbar.
 - [ ] Test recovery under abnormal termination conditions. **Tested**

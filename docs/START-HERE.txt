@@ -1,23 +1,13 @@
-VEYRA 0.1.0 Preview 1   |   Windows 11 x64
+VEYRA for Windows 11 x64 • Preview 2
 
-Extract the ZIP and double-click veyra.exe. This is an unsigned portable
-preview. It always starts in --try mode alongside the Windows taskbar.
+Extract the archive before starting veyra.exe. Running with no arguments starts --try. The native taskbar stays visible. No sign-in or administrator access is needed. This preview is unsigned.
 
-Click the four shapes to search Start menu shortcuts. Type, use arrows and
-Enter, or click a result. Page Up and Page Down switch pages. Right-click a
-result to pin it. Restart after installing new apps to update the index.
+Open the four dots to search apps. Try "timer 15", "show cpu", "settings sound", "files report", "workspace work", "2+3*4" or "windows" and press Enter. Use arrow keys or Tab to move and Escape to dismiss. Use the mouse wheel to page through results. Right-click an indexed shortcut to pin it, then drag between pins to reorder. Built-in pins stay available.
 
-Click an icon with a dot to activate a running window. Use the date for
-focus and the clock for Windows settings. Right-click the bar for options,
-all windows, or Quit. Escape closes panels.
+Click the clock for Home. The three tabs hold manually saved clipboard text, tasks and completed timer counts. Use the clipboard button to capture plain text, select an item to copy it or remove it with the cross. Avoid saving secrets. Add events as "13:00 Lunch" on the selected date. Home reads available Windows media sessions. The audio button on the bar opens Quick Settings.
 
-Run veyra.exe --quit or --restore to close the preview.
-Run veyra.exe --safe-mode after quitting to ignore saved preferences.
-To remove VEYRA, quit and delete the extracted folder. You may also
-remove %LOCALAPPDATA%\Veyra to delete preferences and local logs.
+Click the workspace selector for five presets. Right-click the clock for options. Settings and local data live under %LOCALAPPDATA%\Veyra. For optional weather, recovery and display controls see WINDOWS_INTEGRATION.md.
 
-There is no taskbar replacement, installer or automatic updater.
-Read WINDOWS_INTEGRATION.md and SECURITY.md for details.
+Quit with the gear menu or veyra.exe --quit. For a portable copy, delete the extracted folder after quitting. Optional per-user installation uses veyra.exe --install. Quit and run veyra.exe --uninstall from the matching extracted archive to remove the installed copy and Start menu shortcut. Keep the original ZIP. Installation never enables startup. Settings and encrypted journal are retained. The companion is separate.
 
-https://github.com/AksAad/Veyra
-https://github.com/AksAad/Veyra/releases
+For problems, quit and run veyra.exe --safe-mode. Use veyra.exe --restore to close the preview. Neither command changes Explorer. See SECURITY.md and TESTING.md before relying on preview features.

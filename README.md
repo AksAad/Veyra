@@ -1,52 +1,58 @@
 # VEYRA
 
-A lightweight Rust taskbar preview for Windows 11 x64. It runs alongside Explorer. **Double-clicking `veyra.exe` and running `cargo run` both start `--try`.** Windows keeps its taskbar, Start menu and keyboard shortcuts.
+A small, native Windows 11 taskbar written in Rust. **Preview 2 starts in `--try` mode** and keeps Explorer available. No administrator privileges or web runtime required.
 
-![Floating bar at 125 percent](docs/screens/bar.png)
+[Download VEYRA for Windows x64](https://github.com/AksAad/Veyra/releases/download/v0.1.0-preview.2/Veyra-0.1.0-preview.2-windows-x64.zip) · [Optional Modules](https://github.com/AksAad/Veyra/releases/download/v0.1.0-preview.2/Veyra-Modules-0.1.0-preview.2-windows-x64.zip) · [SHA-256](https://github.com/AksAad/Veyra/releases/download/v0.1.0-preview.2/SHA256SUMS.txt) · [All releases](https://github.com/AksAad/Veyra/releases)
 
-[Download the portable preview](https://github.com/AksAad/Veyra/releases/tag/v0.1.0-preview.1) · [Feature matrix](docs/FEATURES.md) · [Recovery](docs/WINDOWS_INTEGRATION.md) · [Security](docs/SECURITY.md)
+![Floating bar at 125%](docs/screens/bar.png)
 
-## Start here
+## Get started
 
-1. Download the Windows x64 ZIP and its SHA256SUMS.txt from the release. Compare the output of `Get-FileHash .\Veyra-0.1.0-preview.1-windows-x64.zip` with the listed SHA-256. This preview is unsigned. A matching hash checks download integrity only.
-2. Extract the ZIP to a normal user folder. Run `veyra.exe` without elevation. No installer, startup registration, account or service is required.
-3. Click the four shapes to search Start menu shortcuts. Type a few letters, use arrows and Enter, or click an item. Page Up and Page Down change pages. Right-click a result to pin it. Three built-ins are fixed. Add up to five shortcuts.
-4. A small mark under an app indicates a running window. Click to switch. Right-click the bar for all windows, pins, theme, position, monitor and animation preferences.
-5. Click the date to start or stop a focus countdown. Click the clock for Windows settings links. The optional RAM reading opens system information. Escape closes a panel.
-6. Quit from the date panel, the right-click menu or `veyra.exe --quit`. To uninstall, quit and delete the extracted folder. Local preferences and diagnostics in `%LOCALAPPDATA%\Veyra` can be removed separately.
+Extract the ZIP and launch `veyra.exe`. The buttons use Windows icons and JetBrains Mono. Press Escape to dismiss a panel. Right-click the clock for options or run `veyra.exe --quit` to exit. For a per-user Start menu shortcut run `veyra.exe --install`. Keep the extracted version for `veyra.exe --uninstall`. Packages are unsigned.
 
-| Home at 100% | Settings links at 150% |
+| Click | What opens |
 | --- | --- |
-| ![Dark home](docs/screens/dark.png) | ![Light settings](docs/screens/light.png) |
+| Four dots | Apps, pinned shortcuts, recent launches and typed commands |
+| Clock or center pill | Media, timers, saved text, tasks and weekly calendar |
+| Network or speaker | Volume, brightness where available and Windows settings |
+| CPU, memory or disk | Processor history, storage and live network rates |
+| Workspace | Personal, Coding, Work, Study or Gaming |
+| Cloud | Optional [Open-Meteo](https://open-meteo.com/) forecast |
+| Gear | Theme, edge, islands, monitor choice, motion and exit |
 
-Captured from actual Windows rendering surfaces with safe-mode data and explicit render scales. These images exclude the rest of the desktop.
+Type `open notepad`, `timer 15`, `workspace study`, `files report`, `show cpu`, `volume 40` or `2+3*4` in the launcher. Press Enter to act. Calculations copy the result. `windows` opens a switcher with left and right snap actions. The clipboard icon in Home explicitly saves eligible text. Enter an event as `13:00 Lunch`. See [first steps](docs/START-HERE.txt), [settings and recovery](docs/WINDOWS_INTEGRATION.md) and [Modules](docs/MODULES.md).
+
+| Home | Quick settings |
+| --- | --- |
+| ![Dark Home](docs/screens/dark.png) | ![Light Quick Settings](docs/screens/light.png) |
+
+![Launcher](docs/screens/apps.png)
+
+These are safe-mode captures of the Windows rendering surfaces. [More captures](docs/screens) include light Home, dark controls, profiles and system readings. Empty panels reflect the absence of saved items or a connected media session.
 
 ## Scope
 
-This is the first working milestone. It includes native windows, spring hover, saved settings, system/light/dark themes, per-monitor work areas, an app launcher, a focus timer and a read-only observer. Running windows and system readings refresh every three seconds. Shortcut discovery runs once at startup. It indexes local Start menu .lnk files, up to 4,096. Restart to rescan.
+The preview supports one active flyout per monitor. Translucency comes from layered windows. Full backdrop blur, tray replication, live Alt+Tab previews, notification history, automation, developer services, signed updates and full accessibility support remain open. Some controls open Windows pages. The observer records taskbar state and does not hide it. See the [feature matrix](docs/FEATURES.md), [security notes](docs/SECURITY.md) and [threat model](docs/THREAT_MODEL.md).
 
-No taskbar replacement, shortcut interception, tray mirroring, clipboard collection, media session, signed update client, Modules or full Smooth parity yet. Monitor hotplug, mixed physical DPI, games, screen readers and ARM64 still need testing. See [Windows limitations](docs/WINDOWS_INTEGRATION.md).
+## Build
 
-## Build and test
-
-Install stable Rust via rustup with the MSVC x64 toolchain, Visual Studio C++ build tools and a Windows SDK. Run at the repository root.
+Use stable Rust x64 MSVC with Visual Studio C++ Build Tools and the Windows SDK.
 
 ```powershell
 cargo run
+cargo run -p veyra-modules
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
-cargo build --release --locked
+./scripts/package.ps1
 ```
 
-Quit VEYRA first. On an interactive test desktop with Explorer running, the following command opens temporary windows, refreshes the screenshots and tests termination of its own child process.
+Run each program separately. The packaging script checks formatting, lint and tests and creates two ZIPs and a checksum file in `dist`. To run the additional interactive tests, quit both programs first. This refreshes captures, starts temporary preview instances and forcibly ends one test instance.
 
 ```powershell
-cargo test --release -p veyra-shell --locked -- --ignored --test-threads=1 --nocapture
+cargo test --release --workspace --locked -- --include-ignored --test-threads=1 --nocapture
 ```
 
-Run `./scripts/package.ps1` to create the portable ZIP and checksums under `dist`. See the [architecture and phased plan](docs/ARCHITECTURE.md), [design system](docs/DESIGN_SYSTEM.md), [measurements](docs/TESTING.md) and [threat model](docs/THREAT_MODEL.md).
+[Testing](docs/TESTING.md) · [Architecture and reference audit](docs/ARCHITECTURE.md) · [Design system](docs/DESIGN_SYSTEM.md)
 
-## Credits
-
-Original implementation under [MIT](LICENSE). The bundled [Geist](https://github.com/vercel/geist-font) font is distributed under [SIL OFL 1.1](assets/OFL.txt). Behavioral references include [Smooth](https://github.com/fursonek/smooth), [its release history](https://github.com/fursonek/smooth/releases), [YASB](https://github.com/amnweb/yasb) and [its documentation](https://github.com/amnweb/yasb/wiki). The [audit](docs/ARCHITECTURE.md) links the reviewed code and licensing.
+Original implementation under [MIT](LICENSE). [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) uses the [SIL Open Font License](assets/JetBrainsMono-OFL.txt). Windows bindings use [windows-rs](https://github.com/microsoft/windows-rs). Behavioral references include [Smooth](https://github.com/fursonek/smooth), [Smooth releases](https://github.com/fursonek/smooth/releases), [YASB](https://github.com/amnweb/yasb) and [YASB documentation](https://github.com/amnweb/yasb/wiki).

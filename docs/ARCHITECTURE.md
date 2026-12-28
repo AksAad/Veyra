@@ -13,13 +13,14 @@ veyra (CLI, loop, taskbar, panels)
   -> veyra-core (policy, preferences, layout, search, motion)
   -> veyra-platform (monitors, telemetry, Explorer observation, windows)
   -> veyra-renderer (surface, fonts, vectors, icons)
-platform and renderer -> windows-sys
-future Modules -> widget SDK + authenticated IPC client -> shell broker
+platform and renderer -> windows-sys and windows
+veyra-modules -> Widget trait + platform and renderer
+shell -> session-local status word -> Modules (optional reader)
 ```
 
-Use Rust 2024, x64 MSVC and the [windows-rs](https://github.com/microsoft/windows-rs) raw bindings. Keep OS handles local to the owning thread. A Win32 message pump and bounded timers avoid an async runtime for this workload. Use small per-monitor layered windows with premultiplied BGRA, system GDI+ antialiasing and DWM composition. This supports fractional scaling, transparent gaps and a [private Geist font](https://github.com/vercel/geist-font/tree/d07fbc10040381664adb11ca590ba9402ee1914c) without global installation. It trades GPU animation and automatic accessibility semantics for small, inspectable surfaces. Revisit DirectComposition and DirectWrite before continuous media or large previews. Custom controls need explicit UI Automation providers.
+Use Rust 2024, x64 MSVC and the [windows-rs](https://github.com/microsoft/windows-rs) raw bindings. Keep OS handles local to the owning thread. A Win32 message pump and bounded timers avoid an async runtime for this workload. Use small per-monitor layered windows with premultiplied BGRA, system GDI+ antialiasing and DWM composition. This supports fractional scaling, transparent gaps and a [private JetBrains Mono font](https://github.com/JetBrains/JetBrainsMono/tree/19371302b95d218af43299bce79ddbddd0bc364d) without global installation. It trades GPU animation and automatic accessibility semantics for small, inspectable surfaces. Revisit DirectComposition and DirectWrite before continuous media or large previews. Custom controls need explicit UI Automation providers.
 
-Prefer Serde for bounded settings. Add SQLite and current-user DPAPI when sensitive history is introduced, named pipes with user and session ACLs for companion IPC, tracing when diagnostics span services. Avoid an idle database, network stack or plugin loader in preview.
+Serde reads bounded preferences. Profiles retain separate layouts, pins and timer durations. Current-user DPAPI protects the journal. Background workers handle shortcuts, optional forecasts, display controls and media. Static panel backgrounds are cached until the theme, panel or geometry changes. Each button registers a rectangle and action as it draws. Pointer and keyboard activation use the same rectangles to place the next panel. See [Modules](MODULES.md) for the limited status interface.
 
 ## Delivery gates
 

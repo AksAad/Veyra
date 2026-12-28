@@ -1,11 +1,17 @@
-# Desktop design system
+# VEYRA on Windows 11
 
-Use one stable reading order. Start with launch and switch actions, anchor today's context in a pill, end with system state and time. Panels open inward above or below their owner. Keep the bar still. Overflow yields running slots first, then optional readings. Leave transparent gaps out of hit testing.
+The centered bar uses 40 DIP translucent islands with 8 DIP gaps. Icons come from Windows and installed applications. The four-dot launcher is drawn directly. JetBrains Mono Medium is embedded as a private GDI+ family. Most captions use 10–13 DIP. The clock and section titles use larger sizes. Violet marks selection and active controls. High contrast and reduced motion follow Windows preferences.
 
-Use a 4 DIP grid, 44 DIP app targets, 8 DIP island gaps and thin tonal edges. Geist Medium carries labels and numbers. Use native app icons and Segoe Fluent Icons for commands. One restrained accent marks current activity. Keep neutral graphite and porcelain surfaces translucent enough to distinguish them from wallpaper while maintaining text contrast. Use opaque system colours for high contrast. Avoid permanent animation. An interruptible, damped hover should settle in about 180 ms. Reduced motion goes straight to the final state.
+| Surface | Logical size | Origin |
+| --- | --- | --- |
+| Home | 456 × 796 | Clock or center pill |
+| Quick settings | 384 × 460 | Network, volume and battery group |
+| Apps | 640 × 604 | Four dots |
+| Weather | 400 × 376 | Cloud |
+| System | 400 × 350 | CPU, memory or disk |
+| Workspaces | 320 × 282 | Profile |
+| Options | 344 × 220 | Gear or context click |
 
-Keyboard operation needs visible selection, predictable traversal, Enter to act and Escape to dismiss. Use short action labels. Keep settings one menu away. Never substitute zero for unavailable measurements. Keep long titles out of the bar. Check focus, clipping, legibility on mixed DPI displays, light and dark modes, empty lists and failed launches. UI Automation names and a Narrator pass are required before general release.
+The bottom edge is the default in every new profile. Center each panel on the initiating hit rectangle with a 20 DIP vertical gap, clamp it inside the monitor work area and scale down as needed. The optional top edge mirrors placement below the bar. Only one panel is active per monitor. Drawing the bar in a larger surface must preserve its screen coordinates.
 
-## Design audit
-
-The workspace started with no product or UI. Impeccable's operate, layout, quiet and hardening guidance informed the stable order and overflow rules. Taste (both versions), GPT Taste, Minimalist, High-End, Industrial and Stitch informed the density, type, separators and token system. The motion, interaction and information architecture resources informed spring feedback, keyboard paths and progressive disclosure. Brand, redesign, image-to-code and mobile/web concept resources informed the visual review. Their website stacks and promotional layouts don't fit a Win32 tool. UI UX Pro Max was absent from the installed catalogs.
+The renderer composites translucent gradients and fine borders over the user's desktop. It does not capture wallpaper or apply a live blur. Idle media, empty history, unsupported hardware and disabled weather have explicit states. [Native captures](screens) use safe mode so personal data is excluded.
