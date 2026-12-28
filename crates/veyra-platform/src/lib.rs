@@ -1,3 +1,7 @@
+mod forecast;
+pub use forecast::*;
+mod integrations;
+pub use integrations::*;
 use std::{
     ffi::OsStr,
     os::windows::ffi::OsStrExt,
@@ -170,6 +174,10 @@ pub fn preferences() -> (bool, bool, bool) {
 }
 #[derive(Default, PartialEq, Eq)]
 pub struct Stats {
+    pub year: i32,
+    pub month: i32,
+    pub day: i32,
+    pub hour: u16,
     pub time: String,
     pub date: String,
     pub memory: Option<u32>,
@@ -193,6 +201,10 @@ pub fn stats() -> Stats {
             "", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
         ][t.wMonth as usize];
         Stats {
+            year: t.wYear as i32,
+            month: t.wMonth as i32,
+            day: t.wDay as i32,
+            hour: t.wHour,
             time: format!("{:02}:{:02}", t.wHour, t.wMinute),
             date: format!("{day}, {month} {}", t.wDay),
             memory: (GlobalMemoryStatusEx(&mut mem) != 0).then_some(mem.dwMemoryLoad),
