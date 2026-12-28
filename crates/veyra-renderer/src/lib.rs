@@ -8,7 +8,7 @@ use windows_sys::{
     },
     core::w,
 };
-const GEIST: &[u8] = include_bytes!("../../../assets/Geist-Medium.ttf");
+const MONO: &[u8] = include_bytes!("../../../assets/JetBrainsMono-Medium.ttf");
 const PARGB: i32 = 0x000e200b;
 
 pub struct Engine {
@@ -40,13 +40,13 @@ impl Engine {
             // the family before taking responsibility for its destruction.
             let mut borrowed = null_mut();
             if GdipNewPrivateFontCollection(&mut e.collection) != 0
-                || GdipPrivateAddMemoryFont(e.collection, GEIST.as_ptr().cast(), GEIST.len() as i32)
+                || GdipPrivateAddMemoryFont(e.collection, MONO.as_ptr().cast(), MONO.len() as i32)
                     != 0
                 || GdipGetFontCollectionFamilyList(e.collection, 1, &mut borrowed, &mut found) != 0
                 || found != 1
                 || GdipCloneFontFamily(borrowed, &mut e.face) != 0
             {
-                return Err("Could not load Geist");
+                return Err("Could not load JetBrains Mono");
             }
             if GdipCreateFontFamilyFromName(w!("Segoe Fluent Icons"), null_mut(), &mut e.icons) != 0
                 && GdipCreateFontFamilyFromName(w!("Segoe MDL2 Assets"), null_mut(), &mut e.icons)
@@ -84,6 +84,8 @@ pub struct Surface<'a> {
     g: *mut GpGraphics,
     size: SIZE,
     scale: f32,
+    pixels: *mut u8,
+    underlay: Vec<u8>,
 }
 impl<'a> Surface<'a> {
     pub fn new(
@@ -111,6 +113,8 @@ impl<'a> Surface<'a> {
                 g: null_mut(),
                 size: SIZE { cx, cy },
                 scale,
+                pixels: null_mut(),
+                underlay: Vec::new(),
             };
             let info = BITMAPINFO {
                 bmiHeader: BITMAPINFOHEADER {
@@ -128,6 +132,7 @@ impl<'a> Surface<'a> {
             if s.dib.is_null() {
                 return Err("No bitmap");
             }
+            s.pixels = data.cast();
             s.old = SelectObject(dc, s.dib);
             if s.old.is_null()
                 || GdipCreateBitmapFromScan0(cx, cy, cx * 4, PARGB, data.cast(), &mut s.image) != 0
@@ -148,6 +153,29 @@ impl<'a> Surface<'a> {
             GdipGraphicsClear(self.g, 0);
         }
     }
+    // The DIB owns a top-down, tightly packed BGRA buffer. Only this UI
+    // thread draws into it. Synchronize GDI+ before touching its memory.
+    pub fn cache_background(&mut self) {
+        let len = (self.size.cx * self.size.cy * 4) as usize;
+        if len > 16 * 1024 * 1024 {
+            return;
+        }
+        self.underlay.resize(len, 0);
+        unsafe {
+            GdipFlush(self.g, FlushIntentionSync);
+            std::ptr::copy_nonoverlapping(self.pixels, self.underlay.as_mut_ptr(), len);
+        }
+    }
+    pub fn restore_background(&mut self) -> bool {
+        if self.underlay.is_empty() {
+            return false;
+        }
+        unsafe {
+            GdipFlush(self.g, FlushIntentionSync);
+            std::ptr::copy_nonoverlapping(self.underlay.as_ptr(), self.pixels, self.underlay.len());
+        }
+        true
+    }
     pub fn dimensions(&self) -> (i32, i32) {
         (self.size.cx, self.size.cy)
     }
@@ -161,10 +189,34 @@ impl<'a> Surface<'a> {
         }
     }
     pub fn rect(&self, [x, y, w, h]: [f32; 4], radius: f32, color: u32) {
+        self.gradient([x, y, w, h], radius, color, color);
+    }
+    pub fn gradient(&self, [x, y, w, h]: [f32; 4], radius: f32, color: u32, end: u32) {
+        if w <= 0. || h <= 0. {
+            return;
+        }
         unsafe {
-            let mut brush = null_mut();
+            let mut brush: *mut GpBrush = null_mut();
             let mut path = null_mut();
-            if GdipCreateSolidFill(color, &mut brush) != 0 {
+            let area = RectF {
+                X: x,
+                Y: y,
+                Width: w,
+                Height: h,
+            };
+            let status = if color == end {
+                GdipCreateSolidFill(color, (&mut brush as *mut *mut GpBrush).cast())
+            } else {
+                GdipCreateLineBrushFromRect(
+                    &area,
+                    color,
+                    end,
+                    LinearGradientModeForwardDiagonal,
+                    WrapModeTileFlipXY,
+                    (&mut brush as *mut *mut GpBrush).cast(),
+                )
+            };
+            if status != 0 {
                 return;
             }
             if GdipCreatePath(FillModeWinding, &mut path) == 0 {
@@ -182,6 +234,34 @@ impl<'a> Surface<'a> {
                 GdipDeletePath(path);
             }
             GdipDeleteBrush(brush.cast());
+        }
+    }
+    pub fn stroke(&self, points: &[[f32; 2]], width: f32, color: u32) {
+        unsafe {
+            let mut pen = null_mut();
+            if GdipCreatePen1(color, width, UnitPixel, &mut pen) == 0 {
+                for pair in points.windows(2) {
+                    GdipDrawLine(self.g, pen, pair[0][0], pair[0][1], pair[1][0], pair[1][1]);
+                }
+                GdipDeletePen(pen);
+            }
+        }
+    }
+    pub fn arc(&self, [x, y, d]: [f32; 3], value: f32, width: f32, color: u32) {
+        unsafe {
+            let mut pen = null_mut();
+            if GdipCreatePen1(color, width, UnitPixel, &mut pen) == 0 {
+                GdipDrawArc(self.g, pen, x, y, d, d, -90., 360. * value.clamp(0., 1.));
+                GdipDeletePen(pen);
+            }
+        }
+    }
+    pub fn transform(&self, x: f32, y: f32, k: f32) {
+        unsafe {
+            GdipResetWorldTransform(self.g);
+            GdipScaleWorldTransform(self.g, self.scale, self.scale, MatrixOrderPrepend);
+            GdipTranslateWorldTransform(self.g, x, y, MatrixOrderPrepend);
+            GdipScaleWorldTransform(self.g, k, k, MatrixOrderPrepend);
         }
     }
     pub fn text(&self, b: [f32; 4], s: &str, p: Paint) {

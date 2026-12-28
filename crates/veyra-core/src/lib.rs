@@ -44,6 +44,14 @@ pub struct Settings {
     pub focus_minutes: u32,
     pub accent: Option<String>,
     pub pins: Vec<PathBuf>,
+    pub pin_order: Vec<PathBuf>,
+    pub city: Option<String>,
+    pub clipboard: bool,
+    pub desktop_only: bool,
+    pub cpu: bool,
+    pub disk: bool,
+    pub weather: Option<[i32; 2]>,
+    pub accent_from_system: bool,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -56,6 +64,14 @@ impl Default for Settings {
             focus_minutes: 25,
             accent: None,
             pins: vec![],
+            pin_order: vec![],
+            city: None,
+            weather: None,
+            clipboard: false,
+            desktop_only: true,
+            cpu: true,
+            disk: true,
+            accent_from_system: false,
         }
     }
 }
@@ -77,7 +93,11 @@ impl Settings {
             return Err(io::ErrorKind::InvalidData.into());
         }
         let v: Self = serde_json::from_reader(file)?;
-        if v.pins.len() > 5
+        if v.pins.len() > 12
+            || v.pin_order.len() > 20
+            || v.weather.is_some_and(|[a, b]| {
+                !(-90000..=90000).contains(&a) || !(-180000..=180000).contains(&b)
+            })
             || !(1..=180).contains(&v.focus_minutes)
             || (v.accent.is_some() && v.color().is_none())
         {
@@ -92,31 +112,181 @@ impl Settings {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Layout {
-    pub slots: i32,
+    pub slots: usize,
+    pub wide: bool,
     pub memory: bool,
-    pub time: bool,
+    pub cpu: bool,
+    pub disk: bool,
+    pub tasks: bool,
+    pub settings: bool,
     pub width: i32,
 }
 impl Layout {
-    pub fn new(available: i32, want_memory: bool, apps: usize) -> Self {
-        let mut width = 44 + 16 + 8 + 132 + 8 + 80;
-        let time = available >= width + 88;
-        if time {
-            width += 88
-        }
-        let memory = want_memory && available >= width + 112 + 3 * 44;
-        if memory {
-            width += 112
-        }
-        let slots = ((available - width) / 44).clamp(0, apps.min(9) as i32);
+    pub fn new(room: i32, p: &Settings, apps: usize) -> Self {
+        // Every optional island owns its trailing gap. Reserve app access first.
+        let wide = room >= 630;
+        let mut width = if wide {
+            292 + 8 + 146 + 8 + 52
+        } else {
+            100 + 8 + 90 + 8 + 52
+        };
+        let slots = apps.min(8).min(((room - width) / 42).max(0) as usize);
+        width += slots as i32 * 42;
+        let mut add = |enabled: bool, amount: i32| {
+            if enabled && width + amount <= room {
+                width += amount;
+                true
+            } else {
+                false
+            }
+        };
+        let settings = add(true, 48);
+        let cpu = add(p.cpu, 142);
+        let memory = add(p.memory, 140);
+        let disk = add(p.disk, 136);
+        let tasks = add(true, 200);
         Self {
             slots,
+            wide,
             memory,
-            time,
-            width: width + slots * 44,
+            cpu,
+            disk,
+            tasks,
+            settings,
+            width,
         }
+    }
+}
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Popup {
+    pub left: f32,
+    pub top: f32,
+    pub scale: f32,
+    pub height: f32,
+    pub width: f32,
+}
+impl Popup {
+    pub fn place(work: [f32; 2], button: f32, size: [f32; 2], top: bool) -> Self {
+        let [w, h] = size;
+        let scale = ((work[0] - 32.) / w)
+            .min((work[1] - 98.) / h)
+            .clamp(0.1, 1.);
+        let width = w * scale;
+        let height = h * scale;
+        Self {
+            left: (button - width / 2.).clamp(16., (work[0] - width - 16.).max(16.)),
+            top: if top { 74. } else { work[1] - 74. - height },
+            width,
+            height,
+            scale,
+        }
+    }
+}
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize, PartialOrd, Ord)]
+pub struct Day {
+    pub year: i32,
+    pub month: i32,
+    pub day: i32,
+}
+impl Day {
+    pub fn days(self) -> i32 {
+        let y = self.year;
+        match self.month {
+            4 | 6 | 9 | 11 => 30,
+            2 if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) => 29,
+            2 => 28,
+            _ => 31,
+        }
+    }
+    pub fn offset(mut self, n: i32) -> Self {
+        self.day += n;
+        while self.day < 1 {
+            self.month -= 1;
+            if self.month < 1 {
+                self.month = 12;
+                self.year -= 1
+            }
+            self.day += self.days();
+        }
+        while self.day > self.days() {
+            self.day -= self.days();
+            self.month += 1;
+            if self.month > 12 {
+                self.month = 1;
+                self.year += 1
+            }
+        }
+        self
+    }
+    pub fn weekday(self) -> i32 {
+        let y = self.year - i32::from(self.month < 3);
+        let shift = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4][(self.month - 1) as usize];
+        (y + y / 4 - y / 100 + y / 400 + shift + self.day + 6).rem_euclid(7)
+    }
+    pub fn month_name(self) -> &'static str {
+        [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ][(self.month - 1) as usize]
+    }
+}
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Journal {
+    pub tasks: Vec<String>,
+    pub events: Vec<(Day, String)>,
+    pub clips: Vec<String>,
+    pub recent: Vec<PathBuf>,
+    pub sessions: u32,
+}
+impl Journal {
+    pub fn capture(&mut self, v: String) {
+        if v.trim().is_empty() || v.len() > 8192 {
+            return;
+        }
+        self.clips.retain(|s| *s != v);
+        self.clips.insert(0, v);
+        self.clips.truncate(24);
+    }
+    pub fn record(&mut self, path: PathBuf) {
+        self.recent.retain(|p| *p != path);
+        self.recent.insert(0, path);
+        self.recent.truncate(6);
+    }
+    pub fn add_event(&mut self, day: Day, text: &str) -> bool {
+        let Some((clock, title)) = text.split_once(' ') else {
+            return false;
+        };
+        let Some((h, m)) = clock.split_once(':') else {
+            return false;
+        };
+        let (Ok(h), Ok(m)) = (h.parse::<u8>(), m.parse::<u8>()) else {
+            return false;
+        };
+        if h > 23
+            || m > 59
+            || title.trim().is_empty()
+            || text.len() > 240
+            || self.events.len() >= 256
+        {
+            return false;
+        }
+        self.events
+            .push((day, format!("{h:02}:{m:02} {}", title.trim())));
+        self.events.sort();
+        true
     }
 }
 #[derive(Default)]
@@ -190,10 +360,43 @@ mod tests {
     #[test]
     fn fit() {
         for n in 300..2200 {
-            let l = Layout::new(n, true, 100);
+            let l = Layout::new(n, &Settings::default(), 100);
             assert!(l.width <= n);
             assert!(l.slots <= 9);
         }
+    }
+    #[test]
+    fn anchors_are_stable() {
+        for w in [480., 920., 1920.] {
+            for x in [10., w / 2., w - 10.] {
+                for size in [[640., 604.], [384., 460.], [456., 796.], [400., 376.]] {
+                    let p = Popup::place([w, 730.], x, size, false);
+                    assert!(p.left >= 15.99 && p.left + p.width <= w - 15.99 && p.top >= 23.99);
+                    assert!((p.top + p.height - 656.).abs() < 0.1);
+                    if x == w / 2. {
+                        assert!((p.left + p.width / 2. - x).abs() < 0.1)
+                    }
+                    assert_eq!(Popup::place([w, 730.], x, size, true).top, 74.);
+                }
+            }
+        }
+    }
+    #[test]
+    fn calendar() {
+        let day = Day {
+            year: 2024,
+            month: 3,
+            day: 1,
+        };
+        assert_eq!(day.offset(-1).day, 29);
+        assert_eq!(day.weekday(), 4);
+        assert_eq!(day.offset(-100).offset(100), day);
+        let mut j = Journal::default();
+        assert!(j.add_event(day, "9:30 Meet"));
+        assert!(!j.add_event(day, "25:00 no"));
+        j.capture("a".into());
+        j.capture("a".into());
+        assert_eq!(j.clips.len(), 1);
     }
     #[test]
     fn fuzzy() {

@@ -1,72 +1,417 @@
 use super::*;
+use veyra_core::Popup;
 use veyra_renderer::Paint;
 use windows_sys::Win32::Graphics::Gdi::{
     COLOR_HIGHLIGHT, COLOR_HIGHLIGHTTEXT, COLOR_WINDOW, COLOR_WINDOWTEXT, GetSysColor,
 };
-
+type Box2 = [f32; 4];
+type Color = u32;
+#[derive(Clone, Copy)]
 struct Palette {
-    bg: u32,
-    edge: u32,
-    ink: u32,
-    muted: u32,
-    hover: u32,
-    accent: u32,
-    selected: u32,
+    base: Color,
+    end: Color,
+    edge: Color,
+    ink: Color,
+    secondary: Color,
+    fade: Color,
+    hot: Color,
+    accent: Color,
+    contrast: Color,
 }
 impl Palette {
-    fn new(state: &State) -> Self {
-        let (light, _, hc) = state.system;
+    fn new(s: &State) -> Self {
+        let (light, _, hc) = s.system;
         if hc {
-            let system = |key| {
+            let color = |key| {
                 let c = unsafe { GetSysColor(key) };
                 0xff000000 | ((c & 255) << 16) | (c & 0xff00) | (c >> 16)
             };
             return Self {
-                bg: system(COLOR_WINDOW),
-                edge: system(COLOR_WINDOWTEXT),
-                ink: system(COLOR_WINDOWTEXT),
-                muted: system(COLOR_WINDOWTEXT),
-                hover: system(COLOR_HIGHLIGHT),
-                accent: system(COLOR_WINDOWTEXT),
-                selected: system(COLOR_HIGHLIGHTTEXT),
+                base: color(COLOR_WINDOW),
+                end: color(COLOR_WINDOW),
+                edge: color(COLOR_WINDOWTEXT),
+                ink: color(COLOR_WINDOWTEXT),
+                secondary: color(COLOR_WINDOWTEXT),
+                fade: color(COLOR_WINDOW),
+                hot: color(COLOR_HIGHLIGHT),
+                accent: color(COLOR_HIGHLIGHT),
+                contrast: color(COLOR_HIGHLIGHTTEXT),
             };
         }
-        let light = match state.prefs.theme {
+        let light = match s.prefs.theme {
             Theme::System => light,
             Theme::Dark => false,
             Theme::Light => true,
         };
         let mut p = if light {
             Self {
-                bg: 0xfbfbfbfc,
-                edge: 0x420e1621,
-                ink: 0xff20232b,
-                muted: 0xff5a606d,
-                hover: 0xffe6eaef,
-                accent: 0xff187364,
-                selected: 0xff101b22,
+                base: 0xf4f7f1f4,
+                end: 0xf0dfdfee,
+                edge: 0x9affffff,
+                ink: 0xff191822,
+                secondary: 0xff555462,
+                fade: 0x65ffffff,
+                hot: 0xbfffffff,
+                accent: 0xff7759e9,
+                contrast: 0xffffffff,
             }
         } else {
             Self {
-                bg: 0xf8202228,
-                edge: 0x72b1b8c5,
-                ink: 0xfff5f5f6,
-                muted: 0xffb5bbc6,
-                hover: 0xff383c44,
-                accent: 0xff97e2c6,
-                selected: 0xffffffff,
+                base: 0xed211935,
+                end: 0xef0d192d,
+                edge: 0x38e6dffb,
+                ink: 0xfff7f5ff,
+                secondary: 0xffc3c1d0,
+                fade: 0x15ffffff,
+                hot: 0x2effffff,
+                accent: 0xff9180ff,
+                contrast: 0xff10111c,
             }
         };
-        if let Some(color) = state.prefs.color() {
-            p.accent = color
+        if let Some(a) = s.prefs.color() {
+            p.accent = a
         }
         p
     }
-    fn island(&self, c: &Surface, [x, y, w, h]: [f32; 4], r: f32) {
-        c.rect([x, y + 2., w, h], r, 0x20000000);
-        c.rect([x, y, w, h], r, self.edge);
-        c.rect([x + 1., y + 1., w - 2., h - 2.], r - 1., self.bg);
+}
+struct Ui<'a, 'e> {
+    c: &'a Surface<'e>,
+    p: Palette,
+    s: &'a State,
+    keys: bool,
+    selected: usize,
+    hover: Option<Action>,
+    hits: Vec<(Box2, Action)>,
+    origin: [f32; 3],
+}
+impl Ui<'_, '_> {
+    fn move_to(&mut self, x: f32, y: f32, k: f32) {
+        self.origin = [x, y, k];
+        self.c.transform(x, y, k)
     }
+    fn shell(&self, b: Box2, r: f32) {
+        let [x, y, w, h] = b;
+        for j in (1..=9).rev() {
+            let v = j as f32 * 1.55;
+            self.c.rect(
+                [x - v, y - v + 2., w + 2. * v, h + 2. * v],
+                r + v,
+                0x07060917,
+            )
+        }
+        self.c.rect(b, r, self.p.edge);
+        self.c.gradient(
+            [x + 0.8, y + 0.8, w - 1.6, h - 1.6],
+            r - 0.8,
+            self.p.base,
+            self.p.end,
+        );
+    }
+    fn text(&self, b: Box2, s: &str, n: f32, color: Color) {
+        self.c.text(b, s, Paint(n, color, false))
+    }
+    fn center(&self, b: Box2, s: &str, n: f32, color: Color) {
+        self.c.text(b, s, Paint(n, color, true))
+    }
+    fn glyph(&self, b: Box2, s: &str, n: f32, color: Color) {
+        self.c.glyph(b, s, n, color)
+    }
+    fn hit(&mut self, b: Box2, a: Action) -> bool {
+        let [x, y, k] = self.origin;
+        let hot = if self.keys {
+            self.selected == self.hits.len()
+        } else {
+            self.hover == Some(a)
+        };
+        self.hits
+            .push(([x + b[0] * k, y + b[1] * k, b[2] * k, b[3] * k], a));
+        hot
+    }
+    fn button(&mut self, b: Box2, a: Action, glyph: &str) {
+        let hot = self.hit(b, a);
+        if hot {
+            self.c.rect(b, 10., self.p.hot)
+        }
+        self.glyph(b, glyph, 16., self.p.ink)
+    }
+    fn ring(&self, x: f32, y: f32, value: f32, icon: &str, tint: Color) {
+        self.c.arc([x, y, 22.], 1., 2., self.p.hot);
+        self.c.arc([x, y, 22.], value, 2., tint);
+        self.glyph([x, y, 22., 22.], icon, 11., self.p.ink)
+    }
+    fn app(&self, b: Box2, app: &App, size: f32) {
+        let [x, y, w, h] = b;
+        if let Some(ic) = &app.icon {
+            unsafe {
+                self.c
+                    .icon(ic.raw(), x + (w - size) / 2., y + (h - size) / 2., size)
+            }
+        } else {
+            self.glyph(b, "\u{E8A5}", size * 0.72, self.p.ink)
+        }
+    }
+    fn chart(&self, [x, y, w, h]: Box2) {
+        let v = &self.s.metrics.cpu;
+        let line: Vec<_> = v
+            .iter()
+            .enumerate()
+            .map(|(i, n)| {
+                [
+                    x + i as f32 * w / (v.len().max(2) - 1) as f32,
+                    y + h * (1. - *n as f32 / 100.),
+                ]
+            })
+            .collect();
+        if line.len() > 1 {
+            self.c.stroke(&line, 1.6, self.p.accent)
+        }
+    }
+    fn bar(
+        &mut self,
+        layout: Layout,
+        apps: &[(usize, &(os::Window, Option<os::Icon>))],
+        springs: &mut [Spring; 10],
+        dt: f32,
+    ) -> bool {
+        let s = self.s;
+        let c = self.c;
+        let p = self.p;
+        let mut x = 0.;
+        let mut anim = false;
+        if layout.tasks {
+            let hot = self.hit([x, 0., 192., 40.], Action::Open(Panel::Profiles));
+            self.glyph(
+                [x + 6., 0., 24., 40.],
+                "\u{E8B7}",
+                14.,
+                if hot { p.accent } else { p.secondary },
+            );
+            self.text(
+                [x + 32., 0., 76., 40.],
+                profiles::NAMES[s.profiles.current],
+                11.,
+                p.ink,
+            );
+            for i in 0..5 {
+                c.rect(
+                    [x + 110. + i as f32 * 14., 15., 10., 10.],
+                    3.,
+                    if i == s.profiles.current {
+                        p.accent
+                    } else {
+                        p.hot
+                    },
+                );
+            }
+            x += 200.;
+        }
+        if layout.cpu {
+            self.hit([x, 0., 134., 40.], Action::Open(Panel::System));
+            self.glyph([x + 4., 0., 28., 40.], "\u{EEA1}", 15., p.secondary);
+            self.center(
+                [x + 28., 0., 41., 40.],
+                &s.metrics
+                    .cpu
+                    .last()
+                    .map_or_else(|| "—".into(), |n| format!("{n}%")),
+                12.,
+                p.ink,
+            );
+            self.chart([x + 72., 11., 49., 18.]);
+            x += 142.;
+        }
+        if layout.memory {
+            self.hit([x, 0., 132., 40.], Action::Open(Panel::System));
+            self.ring(
+                x + 11.,
+                9.,
+                s.stats.memory.unwrap_or(0) as f32 / 100.,
+                "\u{E950}",
+                0xffedac5e,
+            );
+            let text = s
+                .stats
+                .memory
+                .map_or_else(|| "—".into(), |v| format!("{v}%"));
+            self.center([x + 35., 0., 39., 40.], &text, 12., p.ink);
+            self.center(
+                [x + 73., 0., 54., 40.],
+                &format!("{:.1} GB", s.metrics.ram_used),
+                10.,
+                p.secondary,
+            );
+            x += 140.;
+        }
+        let wide = layout.wide;
+        let sw = if wide { 292. } else { 100. };
+
+        if wide {
+            self.hit([x, 0., 70., 40.], Action::Open(Panel::Weather));
+            let temp = s
+                .forecast
+                .as_ref()
+                .map_or_else(|| "—°".into(), |f| format!("{}°", f.temp));
+            self.sky([x + 8., 0., 30., 40.], s.forecast.as_ref().map(|f| f.code));
+            self.text([x + 38., 0., 34., 40.], &temp, 12., p.ink);
+            self.hit([x + 70., 0., 105., 40.], Action::Open(Panel::Quick));
+            self.glyph(
+                [x + 72., 0., 25., 40.],
+                if s.stats.online {
+                    "\u{E701}"
+                } else {
+                    "\u{EB55}"
+                },
+                13.,
+                p.ink,
+            );
+            self.glyph(
+                [x + 96., 0., 24., 40.],
+                if s.volume == Some(0) {
+                    "\u{E74F}"
+                } else {
+                    "\u{E767}"
+                },
+                13.,
+                p.ink,
+            );
+            if let Some(level) = s.stats.battery {
+                self.glyph([x + 120., 0., 19., 40.], "\u{E850}", 15., p.ink);
+                self.text(
+                    [x + 139., 0., 35., 40.],
+                    &format!("{level}%"),
+                    10.,
+                    p.secondary,
+                );
+            } else {
+                self.glyph([x + 126., 0., 36., 40.], "\u{E945}", 14., p.ink)
+            }
+            self.hit([x + 175., 0., 117., 40.], Action::Open(Panel::Home));
+            self.center(
+                [x + 172., 0., 60., 40.],
+                &format!("{} {}", &s.stats.date[..3], s.stats.day),
+                11.,
+                p.secondary,
+            );
+            self.center([x + 232., 0., 52., 40.], &s.stats.time, 13., p.ink);
+        } else {
+            self.hit([x, 0., sw, 40.], Action::Open(Panel::Quick));
+            self.glyph([x + 5., 0., 30., 40.], "\u{E713}", 15., p.ink);
+            self.center([x + 33., 0., 58., 40.], &s.stats.time, 13., p.ink);
+        }
+        x += sw + 8.;
+        let pw = if wide { 146. } else { 90. };
+
+        let hot = self.hit([x, -3., pw, 46.], Action::Open(Panel::Home));
+        if hot {
+            c.rect([x + 3., 0., pw - 6., 40.], 20., p.hot)
+        }
+        if let Some(rem) = s.focus.remaining(Instant::now()) {
+            self.glyph([x + 7., 0., 27., 40.], "\u{E916}", 15., p.accent);
+            self.center([x + 29., 0., pw - 33., 40.], &clock(rem), 13., p.ink);
+        } else if let Some(track) = &s.track {
+            self.glyph([x + 6., 0., 28., 40.], "\u{E8D6}", 15., p.accent);
+            self.text([x + 35., 0., pw - 44., 40.], &track.title, 11., p.ink);
+        } else {
+            for i in 0..12 {
+                let d = i as f32;
+                let a = if hot { 0x12 } else { 0x0b };
+                c.rect(
+                    [x + pw / 2. - d * 2.2, -d + 12., d * 4.4, 16. + 2. * d],
+                    20.,
+                    (p.accent & 0xffffff) | (a << 24),
+                );
+            }
+            self.glyph([x, 0., pw, 40.], "\u{E945}", 18., p.ink);
+            if wide {
+                self.glyph([x + 8., 0., 32., 40.], "\u{E916}", 14., p.secondary);
+                self.glyph([x + pw - 40., 0., 32., 40.], "\u{E8FD}", 14., p.secondary)
+            }
+        }
+        x += pw + 8.;
+        let app_w = 52. + 42. * layout.slots as f32;
+
+        for (i, spring) in springs.iter_mut().enumerate().take(layout.slots + 1) {
+            let u = x + 5. + 42. * i as f32;
+            let action = if i == 0 {
+                Action::Open(Panel::Apps)
+            } else if i == layout.slots && i < s.pins.len() + apps.len() {
+                Action::Open(Panel::Windows)
+            } else if i <= s.pins.len() {
+                Action::Pin(i - 1)
+            } else {
+                Action::Switch(apps[i - 1 - s.pins.len()].0)
+            };
+            let hot = self.hit([u, 0., 42., 40.], action);
+            anim |= spring.update(
+                if hot { 1. } else { 0. },
+                dt,
+                s.prefs.motion && s.system.1 && !s.system.2,
+            );
+            let lift = spring.value;
+            if hot {
+                c.rect([u + 3., 2., 36., 36.], 13., p.hot)
+            }
+            let size = 25. + 3. * lift;
+            match action {
+                Action::Open(Panel::Apps) => {
+                    for j in 0..4 {
+                        c.rect(
+                            [
+                                u + 12. + (j % 2) as f32 * 10.,
+                                11. + (j / 2) as f32 * 10. - lift,
+                                8.,
+                                8.,
+                            ],
+                            if j == 1 { 4. } else { 3. },
+                            if j == 1 || j == 2 { p.ink } else { p.accent },
+                        )
+                    }
+                }
+                Action::Pin(j) => self.app([u, -lift, 42., 40.], &s.pins[j], size),
+                Action::Switch(j) => {
+                    if let Some(ic) = &s.running[j].1 {
+                        unsafe {
+                            c.icon(ic.raw(), u + 21. - size / 2., 20. - size / 2. - lift, size)
+                        }
+                    } else {
+                        self.glyph([u, 0., 42., 40.], "\u{E8A5}", 18., p.ink)
+                    }
+                    c.rect([u + 16., 35., 10., 3.], 1.5, p.accent)
+                }
+                _ => self.glyph([u, 0., 42., 40.], "\u{E712}", 18., p.ink),
+            }
+        }
+        x += app_w + 8.;
+        if layout.settings {
+            self.hit([x, 0., 40., 40.], Action::Open(Panel::Options));
+            self.ring(x + 9., 9., 0.72, "\u{E713}", p.accent);
+            x += 48.;
+        }
+        if layout.disk {
+            self.hit([x, 0., 128., 40.], Action::Open(Panel::System));
+            if let Some((free, total)) = s.metrics.disk {
+                self.ring(
+                    x + 10.,
+                    9.,
+                    (1. - free / total) as f32,
+                    "\u{EDA2}",
+                    p.accent,
+                );
+                self.center(
+                    [x + 35., 0., 88., 40.],
+                    &format!("{free:.0} GB free"),
+                    11.,
+                    p.ink,
+                );
+            } else {
+                self.glyph([x, 0., 128., 40.], "\u{EDA2}", 16., p.ink)
+            }
+        }
+        anim
+    }
+}
+fn clock(t: u64) -> String {
+    format!("{:02}:{:02}", t / 60, t % 60)
 }
 impl Bar<'_> {
     pub(super) fn render(&mut self, s: &State) -> Result<(), &'static str> {
@@ -80,22 +425,33 @@ impl Bar<'_> {
         }
         let r = self.screen.work;
         let scale = self.screen.scale;
-        let available = ((r.right - r.left) as f32 / scale) as i32 - 12;
+        let w = (r.right - r.left) as f32 / scale;
+        let h = (r.bottom - r.top) as f32 / scale;
         let apps: Vec<_> = s
             .running
             .iter()
             .enumerate()
-            .filter(|(_, (w, _))| s.prefs.primary_only || w.monitor == self.screen.id)
+            .filter(|(_, (win, _))| s.prefs.primary_only || win.monitor == self.screen.id)
             .collect();
-        let layout = Layout::new(available, s.prefs.memory, s.pins.len() + apps.len());
-        let panel_h = match self.panel {
-            Panel::Closed => 0,
-            Panel::Home => 236,
-            Panel::Quick => 318,
-            Panel::Apps => 362,
+        let layout = Layout::new(w as i32 - 32, &s.prefs, s.pins.len() + apps.len());
+        let bar_x = (w - layout.width as f32) / 2.;
+        let bar_y = if s.prefs.top { 14. } else { h - 54. };
+        let open = self.panel != Panel::Closed;
+        let popup = Popup::place([w, h], self.anchor, self.panel.size(), s.prefs.top);
+        let (left, right, up, down) = if open {
+            (
+                bar_x.min(popup.left),
+                (w - bar_x).max(popup.left + popup.width),
+                bar_y.min(popup.top),
+                (bar_y + 40.).max(popup.top + popup.height),
+            )
+        } else {
+            (bar_x, w - bar_x, bar_y, bar_y + 40.)
         };
-        let width = layout.width.max(if panel_h > 0 { 360 } else { 0 }) + 2;
-        let height = 56 + panel_h;
+        let x0 = (left - 16.).floor();
+        let y0 = (up - 16.).floor();
+        let width = (right + 16. - x0).ceil() as i32;
+        let height = (down + 16. - y0).ceil() as i32;
         if self.surface.as_ref().is_none_or(|v| {
             v.dimensions()
                 != (
@@ -105,311 +461,112 @@ impl Bar<'_> {
         }) {
             self.surface = Some(Surface::new(self.engine, width, height, scale)?);
         }
-        let c = self.surface.as_ref().unwrap();
-        c.clear();
-        let (cx, cy) = c.dimensions();
-        let x0 = r.left + (r.right - r.left - cx) / 2;
-        let y0 = if s.prefs.top {
-            r.top + (6. * scale) as i32
-        } else {
-            r.bottom - cy - (6. * scale) as i32
-        };
-        let y = if s.prefs.top { 4. } else { panel_h as f32 + 4. };
-        let mut x = (width - layout.width) as f32 / 2.;
-        let p = Palette::new(s);
-        self.targets.clear();
-        let mut anim = false;
-        let now = Instant::now();
-        let dt = now
-            .duration_since(self.last)
-            .as_secs_f32()
-            .clamp(0.001, 0.016);
-        self.last = now;
-        let remaining = s.focus.remaining(now);
-        let context = remaining
-            .map(|n| format!("{:02}:{:02}", n / 60, n % 60))
-            .unwrap_or_else(|| s.stats.date.clone());
-        let app_width = 60. + 44. * layout.slots as f32;
-        p.island(c, [x, y, app_width, 46.], 22.);
-        let mut focus = |a: Action, b: [f32; 4]| {
-            let selected = if self.keyboard {
-                self.panel == Panel::Closed && self.selected == self.targets.len()
-            } else {
-                self.hover == Some(a)
+        let c = self.surface.as_mut().unwrap();
+        let palette = Palette::new(s);
+        let key = (
+            layout,
+            self.panel,
+            [palette.base, palette.end, palette.edge],
+            [
+                bar_x - x0,
+                bar_y - y0,
+                popup.left - x0,
+                popup.top - y0,
+                popup.scale,
+            ],
+        );
+        if self.backdrop != Some(key) || !c.restore_background() {
+            c.clear();
+            let mut bg = Ui {
+                c,
+                p: palette,
+                s,
+                keys: false,
+                selected: 0,
+                hover: None,
+                hits: vec![],
+                origin: [0., 0., 1.],
             };
-            self.targets.push((b, a));
-            selected
-        };
-        for i in 0..=layout.slots as usize {
-            let u = x + 8. + 44. * i as f32;
-            let (action, icon, running) = if i == 0 {
-                (Action::Apps, None, false)
-            } else if i == layout.slots as usize && i < s.pins.len() + apps.len() {
-                (Action::Overflow, None, false)
-            } else if let Some(pin) = s.pins.get(i - 1) {
-                (Action::Pin(i - 1), pin.icon.as_ref(), false)
-            } else {
-                let (j, (_, icon)) = apps[i - 1 - s.pins.len()];
-                (Action::Switch(j), icon.as_ref(), true)
-            };
-            let hot = focus(action, [u, y, 44., 46.]);
-            anim |= self.springs[i].update(
-                if hot { 1. } else { 0. },
-                dt,
-                s.prefs.motion && s.system.1 && !s.system.2,
-            );
-            let lift = self.springs[i].value;
-            if hot {
-                c.rect([u + 3., y + 4., 38., 38.], 15., p.hover)
-            }
-            let size = 24. + lift * 3.;
-            let mid = u + 22.;
-            let center = y + 22. - lift;
-            if i == 0 {
-                for (dx, dy) in [(-10., -10.), (1.5, -10.), (-10., 1.5), (1.5, 1.5)] {
-                    c.rect(
-                        [mid + dx, center + dy, 8.5, 8.5],
-                        if dx > 0. && dy < 0. { 4.25 } else { 2.5 },
-                        if dx > 0. && dy < 0. {
-                            p.accent
-                        } else if hot {
-                            p.selected
-                        } else {
-                            p.ink
-                        },
-                    );
-                }
-            } else if action == Action::Overflow {
-                c.glyph(
-                    [u, y, 44., 46.],
-                    "\u{E712}",
-                    18.,
-                    if hot { p.selected } else { p.ink },
-                )
-            } else if let Some(ic) = icon {
-                unsafe { c.icon(ic.raw(), mid - size / 2., center - size / 2., size) }
-            } else {
-                c.glyph([u, y, 44., 42.], "\u{E8A5}", 19., p.ink)
-            }
-            if running {
-                c.rect([mid - 3., y + 38., 6., 3.], 1.5, p.accent)
-            }
-        }
-        x += app_width + 8.;
-        p.island(c, [x, y - 2., 132., 50.], 25.);
-        let home = focus(Action::Home, [x, y - 2., 132., 50.]);
-        if home {
-            c.rect([x + 4., y + 2., 124., 42.], 21., p.hover)
-        }
-        c.glyph(
-            [x + 10., y, 27., 46.],
-            if remaining.is_some() {
-                "\u{E916}"
-            } else {
-                "\u{E787}"
-            },
-            16.,
-            p.accent,
-        );
-        c.text(
-            [x + 34., y, 90., 46.],
-            &context,
-            Paint(13., if home { p.selected } else { p.ink }, true),
-        );
-        x += 140.;
-        if layout.memory {
-            p.island(c, [x, y, 104., 46.], 22.);
-            let hot = focus(Action::Memory, [x, y, 104., 46.]);
-            if hot {
-                c.rect([x + 4., y + 4., 96., 38.], 19., p.hover)
-            }
-            let mem = s
-                .stats
-                .memory
-                .map(|v| format!("{v}%"))
-                .unwrap_or_else(|| "—".to_owned());
-            c.text(
-                [x + 8., y, 38., 46.],
-                "RAM",
-                Paint(11., if hot { p.selected } else { p.muted }, true),
-            );
-            c.text(
-                [x + 44., y, 52., 46.],
-                &mem,
-                Paint(14., if hot { p.selected } else { p.ink }, true),
-            );
-            x += 112.;
-        }
-        let w = if layout.time { 168. } else { 80. };
-        p.island(c, [x, y, w, 46.], 22.);
-        let hot = focus(Action::Quick, [x, y, w, 46.]);
-        if hot {
-            c.rect([x + 4., y + 4., w - 8., 38.], 19., p.hover)
-        }
-        let ink = if hot { p.selected } else { p.ink };
-        c.glyph(
-            [x + 9., y, 30., 46.],
-            if s.stats.online {
-                "\u{E774}"
-            } else {
-                "\u{EB55}"
-            },
-            16.,
-            ink,
-        );
-        if let Some(level) = s.stats.battery {
-            c.text(
-                [x + 35., y, 47., 46.],
-                &format!("{level}%"),
-                Paint(12., ink, true),
-            )
-        } else {
-            c.glyph([x + 40., y, 30., 46.], "\u{E713}", 16., ink)
-        }
-        if layout.time {
-            c.rect([x + 87., y + 14., 1., 18.], 0.5, p.edge);
-            c.text([x + 90., y, 70., 46.], &s.stats.time, Paint(15., ink, true));
-        }
-        if self.panel != Panel::Closed {
-            let start = self.targets.len();
-            let px = (width as f32 - 356.) / 2.;
-            let py = if s.prefs.top { 58. } else { 2. };
-            p.island(c, [px, py, 356., panel_h as f32 - 10.], 22.);
-            let mut row = |idx: usize,
-                           dy: f32,
-                           action: Action,
-                           glyph: &str,
-                           label: &str,
-                           icon: Option<&os::Icon>| {
-                let b = [px + 12., py + dy, 332., 40.];
-                self.targets.push((b, action));
-                let hot = if self.keyboard {
-                    self.selected == idx
-                } else {
-                    self.hover == Some(action)
-                };
-                if hot {
-                    c.rect(b, 11., p.hover)
-                }
-                let ink = if hot { p.selected } else { p.ink };
-                if let Some(ic) = icon {
-                    unsafe { c.icon(ic.raw(), px + 25., py + dy + 9., 22.) }
-                } else {
-                    c.glyph(
-                        [px + 16., py + dy, 40., 40.],
-                        glyph,
-                        16.,
-                        if hot { ink } else { p.muted },
-                    )
-                }
-                c.text(
-                    [px + 60., py + dy, 246., 40.],
-                    label,
-                    Paint(14., ink, false),
+            if open {
+                bg.move_to(popup.left - x0, popup.top - y0, popup.scale);
+                bg.shell(
+                    [0., 0., self.panel.size()[0], self.panel.size()[1]],
+                    if self.panel == Panel::PinMenu {
+                        20.
+                    } else {
+                        28.
+                    },
                 );
-                if hot {
-                    c.glyph([px + 304., py + dy, 32., 40.], "\u{E974}", 13., ink)
+            }
+            bg.move_to(bar_x - x0, bar_y - y0, 1.);
+            let mut u = 0.;
+            for (show, width, pill) in [
+                (layout.tasks, 192., false),
+                (layout.cpu, 134., false),
+                (layout.memory, 132., false),
+                (true, if layout.wide { 292. } else { 100. }, false),
+                (true, if layout.wide { 146. } else { 90. }, true),
+                (true, 52. + 42. * layout.slots as f32, false),
+                (layout.settings, 40., false),
+                (layout.disk, 128., false),
+            ] {
+                if show {
+                    if pill {
+                        bg.shell([u, -3., width, 46.], 23.)
+                    } else {
+                        bg.shell([u, 0., width, 40.], 20.)
+                    }
+                    u += width + 8.;
                 }
-            };
+            }
+            c.cache_background();
+            self.backdrop = Some(key);
+        }
+        self.last_origin = x0;
+        let mut ui = Ui {
+            c,
+            p: Palette::new(s),
+            s,
+            keys: self.keyboard,
+            selected: self.selected,
+            hover: self.hover,
+            hits: std::mem::take(&mut self.targets),
+            origin: [0., 0., 1.],
+        };
+        ui.hits.clear();
+        if open {
+            ui.move_to(popup.left - x0, popup.top - y0, popup.scale);
+
             match self.panel {
-                Panel::Home => {
-                    c.text(
-                        [px + 17., py + 11., 172., 56.],
-                        &s.stats.time,
-                        Paint(32., p.ink, false),
-                    );
-                    c.text(
-                        [px + 204., py + 14., 138., 52.],
-                        &s.stats.date,
-                        Paint(15., p.muted, true),
-                    );
-                    c.rect([px + 22., py + 70., 312., 1.], 0.5, p.edge);
-                    let timer = if remaining.is_some() {
-                        format!("End focus   ·   {context}")
-                    } else {
-                        format!("Start focus   ·   {} min", s.prefs.focus_minutes)
-                    };
-                    row(0, 84., Action::Focus, "\u{E916}", &timer, None);
-                    row(
-                        1,
-                        128.,
-                        Action::Customize,
-                        "\u{E713}",
-                        "Customize bar",
-                        None,
-                    );
-                    row(2, 172., Action::Quit, "\u{E8BB}", "Quit Veyra", None);
-                }
-                Panel::Quick => {
-                    c.text(
-                        [px + 20., py + 8., 312., 48.],
-                        "Windows settings",
-                        Paint(18., p.ink, false),
-                    );
-                    for (i, (glyph, name, _)) in QUICK.iter().enumerate() {
-                        row(
-                            i,
-                            54. + 40. * i as f32,
-                            Action::Setting(i),
-                            glyph,
-                            name,
-                            None,
-                        );
-                    }
-                }
-                Panel::Apps => {
-                    c.glyph([px + 15., py + 11., 42., 42.], "\u{E721}", 17., p.muted);
-                    c.text(
-                        [px + 60., py + 11., 268., 42.],
-                        if s.query.is_empty() {
-                            "Search Start shortcuts"
-                        } else {
-                            &s.query
-                        },
-                        Paint(16., if s.query.is_empty() { p.muted } else { p.ink }, false),
-                    );
-                    c.rect([px + 22., py + 57., 312., 1.], 0.5, p.edge);
-                    for (i, a) in s.results.iter().enumerate() {
-                        row(
-                            i,
-                            68. + 40. * i as f32,
-                            Action::Launch(i),
-                            "\u{E8A5}",
-                            &a.name,
-                            a.icon.as_ref(),
-                        );
-                    }
-                    if s.results.is_empty() {
-                        c.text(
-                            [px + 12., py + 92., 332., 60.],
-                            if s.loading {
-                                "Reading shortcuts…"
-                            } else if s.safe {
-                                "Search is off in safe mode"
-                            } else {
-                                "No matching shortcuts"
-                            },
-                            Paint(14., p.muted, true),
-                        );
-                    } else {
-                        c.text(
-                            [px + 12., py + 310., 332., 32.],
-                            "PgUp / PgDn   ·   Right-click to pin",
-                            Paint(12., p.muted, true),
-                        );
-                    }
-                }
+                Panel::Home => ui.home(),
+                Panel::Apps => ui.launcher(),
+                Panel::Quick => ui.quick(),
+                Panel::System => ui.dashboard(),
+                Panel::Weather => ui.weather(),
+                Panel::Options => ui.options(),
+                Panel::Windows => ui.windows(),
+                Panel::Profiles => ui.profiles(),
+                Panel::PinMenu => ui.pin_menu(),
                 _ => {}
             }
-            self.targets.rotate_left(start);
         }
+        self.panel_count = ui.hits.len();
+        ui.move_to(bar_x - x0, bar_y - y0, 1.);
+        let dt = self.last.elapsed().as_secs_f32().clamp(0.001, 0.02);
+        self.last = Instant::now();
+        let anim = ui.bar(layout, &apps, &mut self.springs, dt);
+        self.targets = ui.hits;
         unsafe {
             if anim {
                 SetTimer(self.hwnd, 2, 15, None);
             } else {
                 KillTimer(self.hwnd, 2);
             }
-            if !c.present(self.hwnd, x0, y0) {
+            if !c.present(
+                self.hwnd,
+                r.left + (x0 * scale).round() as i32,
+                r.top + (y0 * scale).round() as i32,
+            ) {
                 return Err("Could not present the taskbar");
             }
             if IsWindowVisible(self.hwnd) == 0 {
@@ -419,3 +576,4 @@ impl Bar<'_> {
         Ok(())
     }
 }
+mod panels;

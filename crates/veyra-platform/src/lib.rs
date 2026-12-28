@@ -218,7 +218,39 @@ pub fn stats() -> Stats {
 }
 pub struct Icon(HICON);
 impl Icon {
+    fn packaged(name: &str) -> Option<Self> {
+        let id = match name {
+            "wt.exe" => r"shell:AppsFolder\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App",
+            "mspaint.exe" => r"shell:AppsFolder\Microsoft.Paint_8wekyb3d8bbwe!App",
+            "calc.exe" => r"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App",
+            "notepad.exe" => r"shell:AppsFolder\Microsoft.WindowsNotepad_8wekyb3d8bbwe!App",
+            _ => return None,
+        };
+        unsafe {
+            let mut pidl = null_mut();
+            if SHParseDisplayName(wide(id).as_ptr(), null_mut(), &mut pidl, 0, null_mut()) < 0
+                || pidl.is_null()
+            {
+                return None;
+            }
+            let mut info = SHFILEINFOW::default();
+            SHGetFileInfoW(
+                pidl.cast(),
+                0,
+                &mut info,
+                size_of::<SHFILEINFOW>() as u32,
+                SHGFI_PIDL | SHGFI_ICON | SHGFI_LARGEICON,
+            );
+            windows_sys::Win32::System::Com::CoTaskMemFree(pidl.cast());
+            (!info.hIcon.is_null()).then_some(Self(info.hIcon))
+        }
+    }
     pub fn file(path: &Path) -> Option<Self> {
+        if let Some(name) = path.file_name().and_then(OsStr::to_str)
+            && let Some(icon) = Self::packaged(name)
+        {
+            return Some(icon);
+        }
         let mut info = SHFILEINFOW::default();
         unsafe {
             SHGetFileInfoW(
@@ -252,6 +284,32 @@ pub struct Window {
     pid: u32,
 }
 impl Window {
+    pub fn snap(&self, screen: Screen, side: u8) -> bool {
+        if !self.valid() || side > 1 {
+            return false;
+        }
+        let area = screen.work;
+        let split = area.left + (area.right - area.left) / 2;
+        let (x, width) = if side == 0 {
+            (area.left, split - area.left)
+        } else {
+            (split, area.right - split)
+        };
+        unsafe {
+            if IsZoomed(self.handle) != 0 || IsIconic(self.handle) != 0 {
+                ShowWindowAsync(self.handle, SW_RESTORE);
+            }
+            SetWindowPos(
+                self.handle,
+                null_mut(),
+                x,
+                area.top,
+                width,
+                area.bottom - area.top,
+                SWP_ASYNCWINDOWPOS | SWP_NOZORDER | SWP_NOACTIVATE,
+            ) != 0
+        }
+    }
     fn valid(&self) -> bool {
         let mut pid = 0;
         unsafe {
