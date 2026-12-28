@@ -283,6 +283,7 @@ impl Drop for Icon {
 pub struct Window {
     pub handle: HWND,
     pub title: String,
+    pub image: Option<PathBuf>,
     pub monitor: HMONITOR,
     pid: u32,
 }
@@ -332,18 +333,7 @@ impl Window {
                     return Some(Icon(copy));
                 }
             }
-            let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, self.pid);
-            if p.is_null() {
-                return None;
-            }
-            let mut path = [0; 1024];
-            let mut len = path.len() as u32;
-            let ok = QueryFullProcessImageNameW(p, 0, path.as_mut_ptr(), &mut len);
-            CloseHandle(p);
-            if ok == 0 {
-                return None;
-            }
-            Icon::file(Path::new(&String::from_utf16_lossy(&path[..len as usize])))
+            Icon::file(self.image.as_deref()?)
         }
     }
     pub fn activate(&self) -> bool {
@@ -385,6 +375,7 @@ pub fn windows() -> Vec<Window> {
                 GetWindowThreadProcessId(h, &mut pid);
                 (*(p as *mut Vec<Window>)).push(Window {
                     handle: h,
+                    image: process_image(pid),
                     title: String::from_utf16_lossy(&buf[..n as usize]),
                     monitor: MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST),
                     pid,
@@ -486,6 +477,41 @@ pub fn observe(pid: u32) {
             }
         }
         CloseHandle(h);
+    }
+}
+pub fn process_image(pid: u32) -> Option<PathBuf> {
+    unsafe {
+        let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if p.is_null() {
+            return None;
+        }
+        let mut path = [0; 2048];
+        let mut len = path.len() as u32;
+        let ok = QueryFullProcessImageNameW(p, 0, path.as_mut_ptr(), &mut len);
+        CloseHandle(p);
+        (ok != 0).then(|| PathBuf::from(String::from_utf16_lossy(&path[..len as usize])))
+    }
+}
+/// Read local shell link metadata without launching or repairing the target.
+pub fn shortcut_target(path: &Path) -> Option<PathBuf> {
+    use windows::{
+        Win32::{
+            System::Com::*,
+            UI::Shell::{IShellLinkW, ShellLink},
+        },
+        core::{Interface, PCWSTR},
+    };
+    if !path.extension()?.eq_ignore_ascii_case("lnk") {
+        return None;
+    }
+    unsafe {
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+        let file: IPersistFile = link.cast().ok()?;
+        file.Load(PCWSTR(wide(path).as_ptr()), STGM_READ).ok()?;
+        let mut data = [0; 2048];
+        link.GetPath(&mut data, null_mut(), 4).ok()?;
+        let len = data.iter().position(|c| *c == 0)?;
+        (len > 0).then(|| PathBuf::from(String::from_utf16_lossy(&data[..len])))
     }
 }
 #[cfg(test)]

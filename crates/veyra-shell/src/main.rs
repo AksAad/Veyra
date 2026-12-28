@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 mod commands;
+mod dock;
 mod profiles;
 mod view;
 #[cfg(test)]
@@ -89,6 +90,7 @@ enum Action {
     Open(Panel),
     Pin(usize),
     Switch(usize),
+    Group(usize),
     Recent(usize),
     Launch(usize),
     Setting(usize),
@@ -114,6 +116,7 @@ enum Action {
     WeatherRefresh,
 }
 struct App {
+    id: String,
     path: PathBuf,
     name: String,
     icon: Option<os::Icon>,
@@ -133,7 +136,13 @@ impl App {
                 .into_owned(),
         };
         let icon = os::Icon::file(&path);
-        Self { path, name, icon }
+        let id = dock::identity(&path);
+        Self {
+            path,
+            name,
+            icon,
+            id,
+        }
     }
 }
 fn defaults() -> Vec<PathBuf> {
@@ -171,6 +180,8 @@ struct State {
     stats: os::Stats,
     system: (bool, bool, bool),
     pins: Vec<App>,
+    active: usize,
+    running_ids: Vec<String>,
     running: Vec<(os::Window, Option<os::Icon>)>,
     focus: Focus,
     index: Vec<PathBuf>,
@@ -243,6 +254,8 @@ impl State {
             stats,
             system: os::preferences(),
             pins: vec![],
+            active: 0,
+            running_ids: vec![],
             running: vec![],
             focus: Focus::default(),
             index: defaults(),
@@ -279,6 +292,7 @@ impl State {
     }
     fn make_pins(&self) -> Vec<App> {
         let mut paths = defaults();
+        paths.retain(|p| !self.prefs.unpinned.contains(p));
         for p in &self.prefs.pins {
             if self.index.contains(p) && !paths.contains(p) {
                 paths.push(p.clone())
@@ -291,7 +305,16 @@ impl State {
                 .position(|v| v == p)
                 .unwrap_or(usize::MAX)
         });
-        paths.into_iter().map(App::new).collect()
+        paths
+            .into_iter()
+            .map(|path| {
+                let mut app = App::new(path);
+                if let Some(target) = os::shortcut_target(&app.path) {
+                    app.id = dock::identity(&target)
+                }
+                app
+            })
+            .collect()
     }
     fn save(&self) {
         if self.can_save && self.prefs.save(&os::data().join("settings.json")).is_err() {
@@ -428,18 +451,39 @@ impl State {
             if self.prefs.desktop_only {
                 os::current_desktop(&mut list);
             }
-            list.sort_by_key(|w| w.handle as usize);
+            let foreground = unsafe { GetForegroundWindow() } as usize;
+            if list.iter().any(|w| w.handle as usize == foreground) {
+                self.active = foreground;
+            }
+            list.reverse();
+            list.sort_by_key(|w| {
+                self.running
+                    .iter()
+                    .position(|(v, _)| v.handle == w.handle)
+                    .unwrap_or(usize::MAX)
+            });
             if !list.iter().eq(self.running.iter().map(|(w, _)| w)) {
+                self.running_ids = list
+                    .iter()
+                    .map(|w| {
+                        w.image
+                            .as_deref()
+                            .map(dock::identity)
+                            .unwrap_or_else(|| format!("hwnd:{:?}", w.handle))
+                    })
+                    .collect();
                 let mut old = std::mem::take(&mut self.running);
                 self.running = list
                     .into_iter()
                     .map(|w| {
-                        let icon =
-                            if let Some(i) = old.iter().position(|(v, _)| v.handle == w.handle) {
-                                old.swap_remove(i).1
-                            } else {
-                                w.icon()
-                            };
+                        let icon = if let Some(i) = old
+                            .iter()
+                            .position(|(v, _)| v.handle == w.handle && v.image == w.image)
+                        {
+                            old.swap_remove(i).1
+                        } else {
+                            w.icon()
+                        };
                         (w, icon)
                     })
                     .collect();
@@ -457,7 +501,13 @@ impl State {
     }
     fn edit_pin(&mut self) {
         if let Some(path) = self.context.clone() {
-            if self.prefs.pins.contains(&path) {
+            if defaults().contains(&path) {
+                if self.prefs.unpinned.contains(&path) {
+                    self.prefs.unpinned.retain(|p| p != &path)
+                } else {
+                    self.prefs.unpinned.push(path)
+                }
+            } else if self.prefs.pins.contains(&path) {
                 self.prefs.pins.retain(|p| p != &path);
                 self.prefs.pin_order.retain(|p| p != &path)
             } else if self.prefs.pins.len() < 12 && !defaults().contains(&path) {
@@ -792,6 +842,9 @@ fn run(safe: bool) -> Result<(), &'static str> {
                         TrackMouseEvent(&mut track);
                     }
                 }
+                if m == WM_MOUSEMOVE && b.panel == Panel::Closed {
+                    b.locate(Some(l));
+                }
                 if b.hover == next {
                     continue;
                 }
@@ -829,7 +882,8 @@ fn run(safe: bool) -> Result<(), &'static str> {
             }
             WM_MBUTTONUP => {
                 if let Some(Action::Pin(i)) = b.hit(l) {
-                    action = Some(Action::Pin(i))
+                    state.context = state.pins.get(i).map(|app| app.path.clone());
+                    action = Some(Action::RunPin)
                 }
             }
             WM_RBUTTONUP => {
@@ -943,6 +997,11 @@ fn run(safe: bool) -> Result<(), &'static str> {
         }
         if let Some(mut a) = action {
             state.notice.clear();
+            if matches!(a, Action::Pin(_) | Action::Group(_))
+                && let Some(i) = state.dock_window(b.screen, a)
+            {
+                a = Action::Switch(i);
+            }
             if a == Action::Submit {
                 if let Some(next) = state.submit() {
                     a = next
@@ -1171,8 +1230,11 @@ fn run(safe: bool) -> Result<(), &'static str> {
                 }
                 Action::Switch(i) => {
                     if let Some((win, _)) = state.running.get(i)
-                        && !win.activate()
+                        && win.activate()
                     {
+                        state.active = win.handle as usize;
+                        all = true;
+                    } else {
                         os::log("foreground denied")
                     }
                     b.panel(Panel::Closed);

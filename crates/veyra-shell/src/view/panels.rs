@@ -8,7 +8,7 @@ impl Ui<'_, '_> {
         self.text(
             [66., 18., 536., 48.],
             if s.query.is_empty() {
-                "Search apps or type a command"
+                "Search apps or try “timer 15”"
             } else {
                 &s.query
             },
@@ -44,11 +44,11 @@ impl Ui<'_, '_> {
         if !s.query.is_empty() {
             results(self)
         }
-        self.text([22., 77., 220., 32.], "Pinned", 12., p.secondary);
+        self.strong([22., 77., 220., 32.], "Pinned", 12., p.secondary);
         for (i, app) in s.pins.iter().take(6).enumerate() {
             self.cell(i, 108., app, Action::Pin(i))
         }
-        self.text([22., 201., 220., 32.], "Recent", 12., p.secondary);
+        self.strong([22., 201., 220., 32.], "Recent", 12., p.secondary);
         for (i, app) in s.recent.iter().enumerate() {
             let x = 24. + i as f32 * 298.;
             let b = [x, 236., 290., 46.];
@@ -61,7 +61,7 @@ impl Ui<'_, '_> {
         if s.recent.is_empty() {
             self.text(
                 [28., 238., 522., 38.],
-                "No recent launches",
+                "Launch an app to see it here",
                 11.,
                 p.secondary,
             )
@@ -100,7 +100,7 @@ impl Ui<'_, '_> {
         let active = profiles::NAMES[s.profiles.current];
         self.c.rect([18., 552., 31., 31.], 16., p.accent);
         self.center([18., 552., 31., 31.], &active[..1], 14., p.contrast);
-        self.text([57., 546., 224., 42.], active, 12., p.ink);
+        self.strong([57., 546., 224., 42.], active, 12., p.ink);
         self.hit([18., 546., 230., 42.], Action::Open(Panel::Profiles));
         self.button(
             [504., 548., 36., 36.],
@@ -469,7 +469,7 @@ impl Ui<'_, '_> {
                 16.,
                 if active { p.contrast } else { p.ink },
             );
-            self.text([x + 56., y + 9., 92., 24.], name, 12., p.ink);
+            self.strong([x + 56., y + 9., 92., 24.], name, 12., p.ink);
             let value = match i {
                 0 if s.stats.online => "Online".into(),
                 0 => "Offline".into(),
@@ -819,13 +819,11 @@ impl Ui<'_, '_> {
     }
     pub(super) fn pin_menu(&mut self) {
         self.button([12., 10., 46., 44.], Action::RunPin, "\u{E8A7}");
-        if let Some(path) = &self.s.context
-            && !defaults().contains(path)
-        {
+        if let Some(path) = &self.s.context {
             self.button(
                 [69., 10., 46., 44.],
                 Action::PinEdit,
-                if self.s.prefs.pins.contains(path) {
+                if self.s.pins.iter().any(|p| p.path == *path) {
                     "\u{E77A}"
                 } else {
                     "\u{E718}"

@@ -43,6 +43,7 @@ pub struct Settings {
     pub motion: bool,
     pub focus_minutes: u32,
     pub accent: Option<String>,
+    pub unpinned: Vec<PathBuf>,
     pub pins: Vec<PathBuf>,
     pub pin_order: Vec<PathBuf>,
     pub city: Option<String>,
@@ -61,6 +62,7 @@ impl Default for Settings {
             motion: true,
             focus_minutes: 25,
             accent: None,
+            unpinned: vec![],
             pins: vec![],
             pin_order: vec![],
             city: None,
@@ -89,7 +91,8 @@ impl Settings {
             return Err(io::ErrorKind::InvalidData.into());
         }
         let v: Self = serde_json::from_reader(file)?;
-        if v.pins.len() > 12
+        if v.unpinned.len() > 5
+            || v.pins.len() > 12
             || v.pin_order.len() > 20
             || v.weather.is_some_and(|[a, b]| {
                 !(-90000..=90000).contains(&a) || !(-180000..=180000).contains(&b)

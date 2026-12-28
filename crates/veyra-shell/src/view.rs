@@ -110,6 +110,9 @@ impl Ui<'_, '_> {
     fn text(&self, b: Box2, s: &str, n: f32, color: Color) {
         self.c.text(b, s, Paint(n, color, false))
     }
+    fn strong(&self, b: Box2, s: &str, n: f32, color: Color) {
+        self.c.strong(b, s, Paint(n, color, false))
+    }
     fn center(&self, b: Box2, s: &str, n: f32, color: Color) {
         self.c.text(b, s, Paint(n, color, true))
     }
@@ -169,7 +172,7 @@ impl Ui<'_, '_> {
     fn bar(
         &mut self,
         layout: Layout,
-        apps: &[(usize, &(os::Window, Option<os::Icon>))],
+        apps: &[dock::Slot],
         springs: &mut [Spring; 10],
         dt: f32,
     ) -> bool {
@@ -252,7 +255,7 @@ impl Ui<'_, '_> {
                 .as_ref()
                 .map_or_else(|| "—°".into(), |f| format!("{}°", f.temp));
             self.sky([x + 8., 0., 30., 40.], s.forecast.as_ref().map(|f| f.code));
-            self.text([x + 38., 0., 34., 40.], &temp, 12., p.ink);
+            self.strong([x + 38., 0., 34., 40.], &temp, 12., p.ink);
             self.hit([x + 70., 0., 105., 40.], Action::Open(Panel::Quick));
             self.glyph(
                 [x + 72., 0., 25., 40.],
@@ -292,7 +295,11 @@ impl Ui<'_, '_> {
                 11.,
                 p.secondary,
             );
-            self.center([x + 232., 0., 52., 40.], &s.stats.time, 13., p.ink);
+            self.c.strong(
+                [x + 232., 0., 52., 40.],
+                &s.stats.time,
+                Paint(13., p.ink, true),
+            );
         } else {
             self.hit([x, 0., sw, 40.], Action::Open(Panel::Quick));
             self.glyph([x + 5., 0., 30., 40.], "\u{E713}", 15., p.ink);
@@ -330,28 +337,62 @@ impl Ui<'_, '_> {
         x += pw + 8.;
         let app_w = 52. + 42. * layout.slots as f32;
 
+        let hovered = (0..=layout.slots).find(|&i| {
+            let action = if i == 0 {
+                Action::Open(Panel::Apps)
+            } else if i == layout.slots && i < apps.len() {
+                Action::Open(Panel::Windows)
+            } else {
+                apps[i - 1].action
+            };
+            if self.keys {
+                self.selected == self.hits.len() + i
+            } else {
+                self.hover == Some(action)
+            }
+        });
         for (i, spring) in springs.iter_mut().enumerate().take(layout.slots + 1) {
             let u = x + 5. + 42. * i as f32;
             let action = if i == 0 {
                 Action::Open(Panel::Apps)
-            } else if i == layout.slots && i < s.pins.len() + apps.len() {
+            } else if i == layout.slots && i < apps.len() {
                 Action::Open(Panel::Windows)
-            } else if i <= s.pins.len() {
-                Action::Pin(i - 1)
             } else {
-                Action::Switch(apps[i - 1 - s.pins.len()].0)
+                apps[i - 1].action
             };
             let hot = self.hit([u, 0., 42., 40.], action);
             anim |= spring.update(
-                if hot { 1. } else { 0. },
+                if hot {
+                    1.
+                } else if hovered.is_some_and(|h| h.abs_diff(i) == 1)
+                    && s.prefs.motion
+                    && s.system.1
+                    && !s.system.2
+                {
+                    0.28
+                } else {
+                    0.
+                },
                 dt,
                 s.prefs.motion && s.system.1 && !s.system.2,
             );
-            let lift = spring.value;
-            if hot {
+            let smooth = s.prefs.motion && s.system.1 && !s.system.2;
+            let lift = if smooth { spring.value * 10. } else { 0. };
+            if hot && !smooth {
                 c.rect([u + 3., 2., 36., 36.], 13., p.hot)
             }
-            let size = 25. + 3. * lift;
+            let size = 26. + lift * 1.25;
+            let u = u + if let Some(h) = hovered.filter(|_| smooth) {
+                if i < h {
+                    -4. * spring.value
+                } else if i > h {
+                    4. * spring.value
+                } else {
+                    0.
+                }
+            } else {
+                0.
+            };
             match action {
                 Action::Open(Panel::Apps) => {
                     for j in 0..4 {
@@ -368,17 +409,33 @@ impl Ui<'_, '_> {
                     }
                 }
                 Action::Pin(j) => self.app([u, -lift, 42., 40.], &s.pins[j], size),
-                Action::Switch(j) => {
+                Action::Group(j) => {
                     if let Some(ic) = &s.running[j].1 {
                         unsafe {
                             c.icon(ic.raw(), u + 21. - size / 2., 20. - size / 2. - lift, size)
                         }
                     } else {
-                        self.glyph([u, 0., 42., 40.], "\u{E8A5}", 18., p.ink)
+                        self.glyph([u, -lift, 42., 40.], "\u{E8A5}", 18., p.ink)
                     }
-                    c.rect([u + 16., 35., 10., 3.], 1.5, p.accent)
                 }
                 _ => self.glyph([u, 0., 42., 40.], "\u{E712}", 18., p.ink),
+            }
+            if matches!(action, Action::Pin(_) | Action::Group(_)) {
+                let group = &apps[i - 1];
+                if !group.windows.is_empty() {
+                    let width = if group.active {
+                        16.
+                    } else if group.windows.len() > 1 {
+                        10.
+                    } else {
+                        5.
+                    };
+                    c.rect(
+                        [u + 21. - width / 2., 35., width, 3.],
+                        1.5,
+                        if group.active { p.accent } else { p.secondary },
+                    );
+                }
             }
         }
         x += app_w + 8.;
@@ -427,17 +484,34 @@ impl Bar<'_> {
         let scale = self.screen.scale;
         let w = (r.right - r.left) as f32 / scale;
         let h = (r.bottom - r.top) as f32 / scale;
-        let apps: Vec<_> = s
-            .running
-            .iter()
-            .enumerate()
-            .filter(|(_, (win, _))| s.prefs.primary_only || win.monitor == self.screen.id)
-            .collect();
-        let layout = Layout::new(w as i32 - 32, &s.prefs, s.pins.len() + apps.len());
+        let apps = s.dock(self.screen);
+        let layout = Layout::new(w as i32 - 32, &s.prefs, apps.len());
         let bar_x = (w - layout.width as f32) / 2.;
         let bar_y = if s.prefs.top { 14. } else { h - 54. };
         let open = self.panel != Panel::Closed;
         let popup = Popup::place([w, h], self.anchor, self.panel.size(), s.prefs.top);
+        let tip = if open || self.drag.is_some() {
+            None
+        } else {
+            (if self.keyboard {
+                self.targets.get(self.selected).map(|x| x.1)
+            } else {
+                self.hover
+            })
+            .and_then(|a| match a {
+                Action::Open(Panel::Apps) => Some("Start · type to search"),
+                Action::Open(Panel::System) => Some("System monitor"),
+                Action::Open(Panel::Options) => Some("Customize"),
+                Action::Open(Panel::Quick) => Some("Quick settings"),
+                Action::Open(Panel::Weather) => Some("Weather"),
+                Action::Open(Panel::Home) => Some("Home · clipboard & tasks"),
+                Action::Open(Panel::Profiles) => Some("Workspaces"),
+                Action::Open(Panel::Windows) => Some("Open windows"),
+                Action::Pin(i) => s.pins.get(i).map(|p| p.name.as_str()),
+                Action::Group(i) => s.running.get(i).map(|(w, _)| w.title.as_str()),
+                _ => None,
+            })
+        };
         let (left, right, up, down) = if open {
             (
                 bar_x.min(popup.left),
@@ -446,7 +520,13 @@ impl Bar<'_> {
                 (bar_y + 40.).max(popup.top + popup.height),
             )
         } else {
-            (bar_x, w - bar_x, bar_y, bar_y + 40.)
+            let ext = if tip.is_some() { 52. } else { 0. };
+            (
+                bar_x,
+                w - bar_x,
+                if s.prefs.top { bar_y } else { bar_y - ext },
+                bar_y + 40. + if s.prefs.top { ext } else { 0. },
+            )
         };
         let x0 = (left - 16.).floor();
         let y0 = (up - 16.).floor();
@@ -555,6 +635,20 @@ impl Bar<'_> {
         let dt = self.last.elapsed().as_secs_f32().clamp(0.001, 0.02);
         self.last = Instant::now();
         let anim = ui.bar(layout, &apps, &mut self.springs, dt);
+        if let Some(label) = tip {
+            let width = (label.chars().count() as f32 * 7.1 + 26.).clamp(68., 192.);
+            let mid = if self.keyboard {
+                ui.hits
+                    .get(self.selected)
+                    .map_or(0., |([x, _, w, _], _)| x + w / 2. + x0)
+            } else {
+                self.anchor
+            };
+            let x = (mid - bar_x - width / 2.).clamp(0., (layout.width as f32 - width).max(0.));
+            let y = if s.prefs.top { 60. } else { -50. };
+            ui.shell([x, y, width, 28.], 13.);
+            ui.center([x + 4., y, width - 8., 28.], label, 12., ui.p.ink);
+        }
         self.targets = ui.hits;
         unsafe {
             if anim {

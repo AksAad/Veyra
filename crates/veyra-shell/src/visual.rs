@@ -42,6 +42,7 @@ fn capture() {
         ("weather", Theme::Light, 1., Panel::Weather),
         ("profile", Theme::Dark, 1., Panel::Profiles),
         ("system", Theme::Dark, 1., Panel::System),
+        ("hover", Theme::Dark, 1.25, Panel::Closed),
         ("bar", Theme::Dark, 1.25, Panel::Closed),
     ] {
         screen.scale = scale;
@@ -97,6 +98,20 @@ fn capture() {
             }
         }
         bar.panel(panel);
+        state.prefs.motion = name == "hover";
+        if name == "hover" {
+            bar.selected = bar
+                .targets
+                .iter()
+                .position(|(_, a)| *a == Action::Pin(1))
+                .unwrap();
+            bar.locate(None);
+            bar.hover = Some(Action::Pin(1));
+            for _ in 0..15 {
+                bar.last = Instant::now() - std::time::Duration::from_millis(18);
+                bar.render(&state).unwrap();
+            }
+        }
         bar.render(&state).unwrap();
         assert!(!bar.hidden);
         assert_eq!(bar.targets.len() - bar.panel_count, original.len());

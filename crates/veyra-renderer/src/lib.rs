@@ -8,12 +8,10 @@ use windows_sys::{
     },
     core::w,
 };
-const MONO: &[u8] = include_bytes!("../../../assets/JetBrainsMono-Medium.ttf");
 const PARGB: i32 = 0x000e200b;
 
 pub struct Engine {
     token: usize,
-    collection: *mut GpFontCollection,
     face: *mut GpFontFamily,
     icons: *mut GpFontFamily,
 }
@@ -31,22 +29,13 @@ impl Engine {
             }
             let mut e = Self {
                 token,
-                collection: null_mut(),
                 face: null_mut(),
                 icons: null_mut(),
             };
-            let mut found = 0;
-            // GDI+ owns entries returned from the private collection. Clone
-            // the family before taking responsibility for its destruction.
-            let mut borrowed = null_mut();
-            if GdipNewPrivateFontCollection(&mut e.collection) != 0
-                || GdipPrivateAddMemoryFont(e.collection, MONO.as_ptr().cast(), MONO.len() as i32)
-                    != 0
-                || GdipGetFontCollectionFamilyList(e.collection, 1, &mut borrowed, &mut found) != 0
-                || found != 1
-                || GdipCloneFontFamily(borrowed, &mut e.face) != 0
+            if GdipCreateFontFamilyFromName(w!("Times New Roman"), null_mut(), &mut e.face) != 0
+                && GdipCreateFontFamilyFromName(w!("Georgia"), null_mut(), &mut e.face) != 0
             {
-                return Err("Could not load JetBrains Mono");
+                return Err("No system serif font available");
             }
             if GdipCreateFontFamilyFromName(w!("Segoe Fluent Icons"), null_mut(), &mut e.icons) != 0
                 && GdipCreateFontFamilyFromName(w!("Segoe MDL2 Assets"), null_mut(), &mut e.icons)
@@ -66,9 +55,7 @@ impl Drop for Engine {
                     GdipDeleteFontFamily(f);
                 }
             }
-            if !self.collection.is_null() {
-                GdipDeletePrivateFontCollection(&mut self.collection);
-            }
+
             GdiplusShutdown(self.token);
         }
     }
@@ -265,10 +252,13 @@ impl<'a> Surface<'a> {
         }
     }
     pub fn text(&self, b: [f32; 4], s: &str, p: Paint) {
-        self.label(b, s, p, self.engine.face)
+        self.label(b, s, p, self.engine.face, p.0 >= 14.)
+    }
+    pub fn strong(&self, b: [f32; 4], s: &str, p: Paint) {
+        self.label(b, s, p, self.engine.face, true)
     }
     pub fn glyph(&self, b: [f32; 4], s: &str, size: f32, c: u32) {
-        self.label(b, s, Paint(size, c, true), self.engine.icons)
+        self.label(b, s, Paint(size, c, true), self.engine.icons, false)
     }
     fn label(
         &self,
@@ -276,12 +266,29 @@ impl<'a> Surface<'a> {
         s: &str,
         Paint(size, color, center): Paint,
         face: *mut GpFontFamily,
+        bold: bool,
     ) {
         unsafe {
             let mut font = null_mut();
             let mut brush = null_mut();
             let mut format = null_mut();
-            if GdipCreateFont(face, size, FontStyleRegular, UnitPixel, &mut font) != 0 {
+            let size = if face == self.engine.face {
+                size + if size <= 13. { 2. } else { 1. }
+            } else {
+                size
+            };
+            if GdipCreateFont(
+                face,
+                size,
+                if bold {
+                    FontStyleBold
+                } else {
+                    FontStyleRegular
+                },
+                UnitPixel,
+                &mut font,
+            ) != 0
+            {
                 return;
             }
             if GdipCreateSolidFill(color, &mut brush) == 0 {
