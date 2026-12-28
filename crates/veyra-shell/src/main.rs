@@ -612,6 +612,11 @@ fn run(safe: bool) -> Result<(), &'static str> {
     let start = Instant::now();
     let engine = Engine::start()?;
     let mut state = State::new(safe);
+    let bridge = if safe {
+        None
+    } else {
+        os::bridge::Publisher::create()
+    };
     let mut views = bars(&engine, &state)?;
     os::log(&format!("first frame {} ms", start.elapsed().as_millis()));
     let (tx, rx) = std::sync::mpsc::channel();
@@ -636,6 +641,12 @@ fn run(safe: bool) -> Result<(), &'static str> {
 
     let mut msg = MSG::default();
     loop {
+        if let Some(link) = &bridge {
+            link.publish(
+                state.profiles.current,
+                state.focus.remaining(Instant::now()).unwrap_or(0),
+            );
+        }
         let ret = unsafe { GetMessageW(&mut msg, null_mut(), 0, 0) };
         if ret == 0 {
             break;

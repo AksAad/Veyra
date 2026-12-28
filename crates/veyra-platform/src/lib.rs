@@ -1,3 +1,4 @@
+pub mod bridge;
 mod forecast;
 pub use forecast::*;
 mod integrations;

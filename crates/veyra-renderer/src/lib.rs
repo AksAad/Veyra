@@ -318,6 +318,58 @@ impl<'a> Surface<'a> {
     /// The caller owns a live icon for the duration of this call.
     pub unsafe fn icon(&self, icon: HICON, x: f32, y: f32, size: f32) {
         unsafe {
+            // FromHICON discards alpha on some packaged-app icons. Prefer
+            // their native 32-bit DIB and keep the legacy mask fallback.
+            let mut desc = ICONINFO::default();
+            if GetIconInfo(icon, &mut desc) != 0 {
+                let mut bm = BITMAP::default();
+                let ok = GetObjectW(
+                    desc.hbmColor,
+                    size_of::<BITMAP>() as i32,
+                    (&mut bm as *mut BITMAP).cast(),
+                ) != 0;
+                let (w, h) = (bm.bmWidth, bm.bmHeight);
+                let mut drawn = false;
+                if ok && bm.bmBitsPixel == 32 && (1..=512).contains(&w) && (1..=512).contains(&h) {
+                    let mut data = vec![0u8; (w * h * 4) as usize];
+                    let mut info = BITMAPINFO {
+                        bmiHeader: BITMAPINFOHEADER {
+                            biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                            biWidth: w,
+                            biHeight: -h,
+                            biPlanes: 1,
+                            biBitCount: 32,
+                            ..Default::default()
+                        },
+                        ..Default::default()
+                    };
+                    let mut image = null_mut();
+                    if GetDIBits(
+                        self.dc,
+                        desc.hbmColor,
+                        0,
+                        h as u32,
+                        data.as_mut_ptr().cast(),
+                        &mut info,
+                        DIB_RGB_COLORS,
+                    ) == h
+                        && data.as_chunks::<4>().0.iter().any(|p| p[3] != 0)
+                        && GdipCreateBitmapFromScan0(w, h, w * 4, PARGB, data.as_ptr(), &mut image)
+                            == 0
+                    {
+                        drawn = GdipDrawImageRect(self.g, image.cast(), x, y, size, size) == 0;
+                        GdipDisposeImage(image.cast());
+                    }
+                }
+                for bitmap in [desc.hbmColor, desc.hbmMask] {
+                    if !bitmap.is_null() {
+                        DeleteObject(bitmap);
+                    }
+                }
+                if drawn {
+                    return;
+                }
+            }
             let mut image = null_mut();
             if !icon.is_null() && GdipCreateBitmapFromHICON(icon, &mut image) == 0 {
                 GdipDrawImageRect(self.g, image.cast(), x, y, size, size);
