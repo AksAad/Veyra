@@ -181,11 +181,32 @@ pub fn finish(time: Duration) -> bool {
 const CLEAR: PCWSTR = w!("VeyraNative.Clear");
 const WAS_PLAIN: isize = 1;
 const WAS_LAYERED: isize = 2;
+const PRIOR: PCWSTR = w!("VeyraNative.Prior");
+/// Remember even an initially hidden bar (another desktop customizer may own it).
+/// Window properties survive an abrupt exit and disappear with Explorer's window.
+fn remember(h: HWND) -> bool {
+    unsafe {
+        if !GetPropW(h, PRIOR).is_invalid() {
+            return true;
+        }
+        let (mut key, mut a, mut flags) = (COLORREF(0), 255u8, LAYERED_WINDOW_ATTRIBUTES_FLAGS(0));
+        let _ = GetLayeredWindowAttributes(h, Some(&mut key), Some(&mut a), Some(&mut flags));
+        let v = 1usize | ((IsWindowVisible(h).as_bool() as usize) << 1) | ((flags.0 as usize & 3) << 2) | ((a as usize) << 4) | ((key.0 as usize) << 12);
+        SetPropW(h, PRIOR, Some(HANDLE(v as _))).is_ok()
+    }
+}
+fn originally_visible(h: HWND) -> bool {
+    let v = unsafe { GetPropW(h, PRIOR).0 as usize };
+    v == 0 || v & 2 != 0
+}
 
 /// Out of sight: a window that is entirely see-through also lets the mouse through. To Windows it stays a window that is shown, and it has to.
 /// Programs that change the keyboard layout stop working without a taskbar, and Explorer has nothing to show again.
 /// Waits for Explorer.
 fn clear(h: HWND) {
+    if !remember(h) {
+        return;
+    }
     unsafe {
         let style = GetWindowLongPtrW(h, GWL_EXSTYLE);
         let layered = style & WS_EX_LAYERED.0 as isize != 0;
@@ -221,6 +242,9 @@ fn clear_all() {
 }
 /// Not waiting: if Explorer hangs, the bar must not hang with it.
 fn cover_one(h: HWND) -> bool {
+    if !remember(h) {
+        return false;
+    }
     let seen = !is_clear(h) && unsafe { IsWindowVisible(h) }.as_bool();
     if seen {
         let _ = unsafe { ShowWindowAsync(h, SW_HIDE) };
@@ -235,11 +259,17 @@ fn alpha(h: HWND) -> Option<u8> {
 /// Undo `clear`. What can be seen comes first and needs no answer.
 fn solid(h: HWND) {
     unsafe {
+        let prior = RemovePropW(h, PRIOR).map(|v| v.0 as usize).unwrap_or(0);
         let was = GetPropW(h, CLEAR).0 as isize;
         if was == 0 {
             return;
         }
-        let _ = SetLayeredWindowAttributes(h, COLORREF(0), 255, LWA_ALPHA);
+        let flags = LAYERED_WINDOW_ATTRIBUTES_FLAGS(((prior >> 2) & 3) as u32);
+        if was == WAS_LAYERED && flags.0 != 0 {
+            let _ = SetLayeredWindowAttributes(h, COLORREF((prior >> 12) as u32), (prior >> 4) as u8, flags);
+        } else {
+            let _ = SetLayeredWindowAttributes(h, COLORREF(0), 255, LWA_ALPHA);
+        }
         if was == WAS_PLAIN {
             SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) & !(WS_EX_LAYERED.0 as isize));
         }
@@ -313,10 +343,11 @@ pub fn restore() {
         return;
     }
     RETURNED.store(true, SeqCst);
+    let visibility: Vec<_> = bars.iter().map(|h| originally_visible(*h)).collect();
     let show = || {
-        for h in &bars {
+        for (h, visible) in bars.iter().zip(&visibility) {
             unsafe {
-                let _ = ShowWindowAsync(*h, SW_SHOWNA);
+                let _ = ShowWindowAsync(*h, if *visible { SW_SHOWNA } else { SW_HIDE });
             }
         }
     };
@@ -462,6 +493,22 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn restores_custom_alpha_and_hidden_state() {
+        unsafe {
+            let h = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_LAYERED, w!("STATIC"), None, WS_POPUP, 0, 0, 10, 10, None, None, None, None).unwrap();
+            SetLayeredWindowAttributes(h, COLORREF(0), 161, LWA_ALPHA).unwrap();
+            clear(h);
+            clear(h);
+            assert!(!originally_visible(h));
+            assert_eq!(alpha(h), Some(0));
+            solid(h);
+            assert_eq!(alpha(h), Some(161));
+            assert!(GetPropW(h, PRIOR).is_invalid());
+            DestroyWindow(h).unwrap();
+        }
+    }
+
     #[test]
     fn strip_rect_and_work_area_check_top_and_bottom() {
         let m = crate::util::Monitor { id: 1, name: String::new(), x: -1920, y: 120, w: 1920, h: 1200, scale: 1.0, primary: false };

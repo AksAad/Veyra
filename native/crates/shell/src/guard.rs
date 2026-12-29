@@ -26,8 +26,17 @@ fn crashes() -> u32 {
     std::env::remove_var(CRASHES);
     n
 }
-pub fn start() {
-    spawn("--guard", std::process::id(), crashes());
+pub fn start() -> windows::core::Result<()> {
+    // Launch the recovery process directly so a failed start cannot leave Explorer hidden.
+    let exe = std::env::current_exe().map_err(|e| windows::core::Error::new(E_FAIL, e.to_string()))?;
+    Command::new(exe)
+        .arg("--watch")
+        .arg(std::process::id().to_string())
+        .env(CRASHES, crashes().to_string())
+        .creation_flags(CREATE_NEW_PROCESS_GROUP.0 | DETACHED_PROCESS.0)
+        .spawn()
+        .map(drop)
+        .map_err(|e| windows::core::Error::new(E_FAIL, e.to_string()))
 }
 /// The guard is started by a process that ends at once. That way it belongs to nobody, and
 /// "End process tree" in Task Manager does not reach it.

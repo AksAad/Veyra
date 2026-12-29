@@ -326,10 +326,10 @@ fn general(l: &mut List) {
     l.toggle(tr("Week starts on Monday"), "", cfg.general.week_starts_monday, |c| c.general.week_starts_monday ^= true);
     l.section("Windows");
     if !st.installed {
-        l.button("Install Veyra Native", tr("Copies it to your programs and adds it to Start and to Installed apps"), tr("Install"), Act::Install);
+        l.button("Install Veyra Native", "Adds Veyra and Uninstall Veyra to Start. Switches to replacement mode.", tr("Install"), Act::Install);
     }
     l.switch(tr("Start with Windows"), "", st.autostart, Act::Autostart(!st.autostart));
-    l.toggle(tr("Replace the taskbar"), "Only when launched with --replace", cfg.general.replace_taskbar, |c| c.general.replace_taskbar ^= true);
+    l.toggle(tr("Replace the taskbar"), "Restores the Windows taskbar when you quit. Disabled in --try.", cfg.general.replace_taskbar, |c| c.general.replace_taskbar ^= true);
     l.toggle(tr("Step aside for games"), tr("Hides the bar in full-screen games. Win and Alt+Tab follow your shortcut settings"), cfg.games.step_aside, |c| c.games.step_aside ^= true);
 }
 

@@ -28,7 +28,7 @@ pub fn draw(ui: &mut Ui, step: u8) {
             for (gl, t) in [
                 (g::SETTINGS, "Select volume, then Customize, to change the look."),
                 (g::SHIELD, "Clipboard history starts off. Enable it in Privacy."),
-                (g::KEYBOARD, "Preview keeps the Windows taskbar and shortcuts."),
+                (g::KEYBOARD, "Quit Veyra to bring the Windows taskbar back."),
             ] {
                 let mut r = a.cut_top(30.0);
                 ui.p.icon(gl, r.cut_left(20.0), 15.0, c.accent);
@@ -55,7 +55,7 @@ pub fn draw(ui: &mut Ui, step: u8) {
             ui.button(next, None, tr("Continue"), Kind::Primary, Act::Open(What::Welcome(2)));
         }
         _ => {
-            head(ui, &mut a, "Windows integration", "The first two options only apply when you launch with --replace.");
+            head(ui, &mut a, "Windows integration", "Use --try to keep the Windows taskbar and shortcuts for one session.");
             let g = &st.cfg.general;
             type Row<'a> = (&'a str, &'a str, bool, Act);
             let rows: [Row; 3] = [

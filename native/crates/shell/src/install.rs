@@ -55,16 +55,56 @@ fn shortcut() -> PathBuf {
     folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\Veyra Native.lnk")
 }
 
-/// Ask the running copy to leave, and wait until its file is free.
-fn stop(file: &Path) -> Done {
-    call(Call::Quit);
-    for _ in 0..60 {
+const UNINSTALL: &str = "Uninstall Veyra.exe";
+fn uninstaller() -> PathBuf {
+    home().join(UNINSTALL)
+}
+fn remove_link() -> PathBuf {
+    shortcut().with_file_name("Uninstall Veyra.lnk")
+}
+pub fn remover() -> bool {
+    exe() == uninstaller()
+}
+
+/// Wait for the live shell, even if this is the first install from a portable copy.
+pub fn restore() -> Done {
+    if let Some(pid) = call(Call::Quit) {
+        if !crate::guard::ended(pid, Duration::from_secs(12)) {
+            return Err(wrong("Veyra is still running. Quit it and try again."));
+        }
+    }
+    taskbar::restore();
+    if taskbar::hidden() {
+        return Err(wrong("Explorer is unavailable. Start Explorer and run veyra.exe --restore again."));
+    }
+    Ok(())
+}
+
+/// A watcher may still hold the executable for two seconds after the shell exits.
+fn wait_free(file: &Path) -> Done {
+    for _ in 0..100 {
         if !file.exists() || std::fs::OpenOptions::new().write(true).open(file).is_ok() {
             return Ok(());
         }
         std::thread::sleep(Duration::from_millis(100));
     }
-    Err(wrong(tr("Smooth is still running")))
+    Err(wrong("Veyra is still running. Quit it and try again."))
+}
+
+fn copy_program(from: &Path, to: &Path) -> Done {
+    let stage = to.with_extension("installing");
+    let mut out = std::fs::OpenOptions::new().create_new(true).write(true).open(&stage).map_err(wrong)?;
+    let write = || -> std::io::Result<()> {
+        std::io::copy(&mut std::fs::File::open(from)?, &mut out)?;
+        out.sync_all()?;
+        drop(out);
+        std::fs::rename(&stage, to)
+    };
+    write()
+        .inspect_err(|_| {
+            let _ = std::fs::remove_file(&stage);
+        })
+        .map_err(wrong)
 }
 
 /// Whether this is the installed copy, and not one that runs from where it was downloaded to.
@@ -81,20 +121,24 @@ pub fn install() -> Done {
     unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()? };
     let (from, to) = (exe(), home().join("veyra.exe"));
     if from != to {
-        stop(&to)?;
+        restore()?;
+        wait_free(&to)?;
         std::fs::create_dir_all(home()).map_err(wrong)?;
-        std::fs::copy(&from, &to).map_err(wrong)?;
+        copy_program(&from, &to)?;
     }
+    let remove = uninstaller();
+    copy_program(&to, &remove)?;
+    apps::write_link(&remove_link(), &remove.to_string_lossy(), "", "Restore Windows and remove Veyra")?;
     let path = to.to_string_lossy();
     apps::write_link(&shortcut(), &path, "", tr("A shell for Windows 11"))?;
-    let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
+    let size = to.metadata().map(|m| m.len() / 512).unwrap_or(0) as u32;
     for (k, v) in [
         ("DisplayName", APP),
         ("DisplayVersion", env!("CARGO_PKG_VERSION")),
-        ("Publisher", env!("CARGO_PKG_AUTHORS")),
+        ("Publisher", "Veyra and Smooth contributors"),
         ("DisplayIcon", &path),
         ("InstallLocation", &home().to_string_lossy()),
-        ("UninstallString", &format!("\"{path}\" --uninstall")),
+        ("UninstallString", &format!("\"{}\"", remove.display())),
     ] {
         util::reg_set_text(HKEY_CURRENT_USER, REMOVE, k, v)?;
     }
@@ -106,7 +150,7 @@ pub fn install() -> Done {
         if util::reg_text(HKEY_CURRENT_USER, RUN, APP).is_some() {
             util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{path}\""))?;
         }
-        Command::new(&to).spawn().map_err(wrong)?;
+        Command::new(&to).current_dir(home()).spawn().map_err(wrong)?;
     }
     Ok(())
 }
@@ -117,48 +161,86 @@ pub fn refresh() {
     if exe() != to || util::reg_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion").is_none() {
         return;
     }
-    let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
+    let size = to.metadata().map(|m| m.len() / 512).unwrap_or(0) as u32;
     let _ = util::reg_set_text(HKEY_CURRENT_USER, REMOVE, "DisplayVersion", env!("CARGO_PKG_VERSION"));
     let _ = util::reg_set_u32(HKEY_CURRENT_USER, REMOVE, "EstimatedSize", size);
 }
 
-/// Undo all of it. Settings and lists are deleted only when the user says so.
+/// Running executables cannot be deleted on Windows. Retire only this image under a
+/// unique name, so an immediate reinstall cannot be removed by delayed cleanup.
+fn retire() -> Done {
+    let pid = std::process::id();
+    let retired = home().join(format!("veyra-removing-{pid}.exe"));
+    std::fs::rename(exe(), &retired).map_err(wrong)?;
+    let script = r#"
+        $idToWait = [int]$env:VEYRA_UNINSTALL_PID
+        Wait-Process -Id $idToWait -Timeout 15 -ErrorAction SilentlyContinue
+        $folder = [IO.Path]::Combine($env:LOCALAPPDATA,'Programs','Veyra Native')
+        $file = [IO.Path]::Combine($folder,('veyra-removing-' + $idToWait + '.exe'))
+        [IO.File]::Delete($file)
+        try { [IO.Directory]::Delete($folder, $false) } catch {}
+    "#;
+    Command::new(util::system(r"WindowsPowerShell\v1.0\powershell.exe"))
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .env("VEYRA_UNINSTALL_PID", pid.to_string())
+        .current_dir(std::env::temp_dir())
+        .creation_flags(CREATE_NO_WINDOW.0)
+        .spawn()
+        .map(drop)
+        .inspect_err(|_| {
+            let _ = std::fs::rename(&retired, exe());
+        })
+        .map_err(wrong)
+}
+
+fn remove_file(p: &Path) -> Done {
+    match std::fs::remove_file(p) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(wrong(e)),
+    }
+}
+
+/// Leave notes, settings and the user's other Windows customizations intact.
 pub fn uninstall() -> Done {
-    let ask = |text: &str, kind| unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(APP), kind | MB_SETFOREGROUND) };
-    if ask(tr("Remove Smooth from this computer?"), MB_YESNO | MB_ICONQUESTION) != IDYES {
+    let yes = unsafe {
+        MessageBoxW(
+            None,
+            w!("Restore the Windows taskbar and uninstall Veyra?\n\nYour local settings, notes and lists will be kept."),
+            w!("Uninstall Veyra"),
+            MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2 | MB_SETFOREGROUND,
+        )
+    };
+    if yes != IDYES {
         return Ok(());
     }
+    restore()?;
     let to = home().join("veyra.exe");
-    call(Call::Quit);
-    std::thread::sleep(Duration::from_millis(1500));
-    taskbar::restore();
-    if claude_undo().is_ok() {
-        // Both were only there to give the status line back.
+    let me = exe();
+    if me != to {
+        wait_free(&to)?;
+    }
+    if before_us(&claude_settings()).exists() || earlier_line().exists() {
+        claude_undo().map_err(wrong)?;
         for f in [earlier_line(), before_us(&claude_settings())] {
             let _ = std::fs::remove_file(f);
         }
     }
     set_autostart(false)?;
-    let _ = std::fs::remove_file(shortcut());
     crate::update::clean_beside(&to);
-    util::reg_delete_tree(HKEY_CURRENT_USER, REMOVE);
-    // A folder chosen by a variable may hold more than our files.
-    let ours = std::env::var_os("VEYRA_NATIVE_HOME").is_none() && util::data_dir().exists();
-    if ours && ask(tr("Delete your settings, notes and lists too?"), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES {
-        let _ = std::fs::remove_dir_all(util::data_dir());
-    } else if ours {
-        smooth_core::store::forget(&util::data_dir());
+    for f in [&to, &uninstaller()] {
+        if *f != me {
+            remove_file(f)?;
+        }
     }
-    ask(tr("Smooth has been removed."), MB_OK | MB_ICONINFORMATION);
-    if exe() == to {
-        // A running program cannot delete itself, so a command does it a moment later:
-        // this one file, and its folder if nothing else is in it.
-        let line = format!("/C ping -n 4 127.0.0.1 >nul & del /q \"{}\" & rmdir \"{}\"", to.display(), home().display());
-        Command::new(util::system("cmd.exe")).raw_arg(line).current_dir(std::env::temp_dir()).creation_flags(CREATE_NO_WINDOW.0).spawn().map_err(wrong)?;
+    remove_file(&shortcut())?;
+    remove_file(&remove_link())?;
+    if me == to || me == uninstaller() {
+        retire()?;
     } else {
-        let _ = std::fs::remove_file(&to);
         let _ = std::fs::remove_dir(home());
     }
+    util::reg_delete_tree(HKEY_CURRENT_USER, REMOVE);
     Ok(())
 }
 
