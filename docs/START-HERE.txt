@@ -1,12 +1,12 @@
-VEYRA for Windows 11 x64 • Preview 2
+VEYRA Classic for Windows 11 x64 • Preview 3
 
 Extract the archive before starting veyra.exe. Running with no arguments starts --try. The native taskbar stays visible. No sign-in or administrator access is needed. This preview is unsigned.
 
-Open the four dots to search apps. Try "timer 15", "show cpu", "settings sound", "files report", "workspace work", "2+3*4" or "windows" and press Enter. Use arrow keys or Tab to move and Escape to dismiss. Use the mouse wheel to page through results. Right-click an indexed shortcut to pin it, then drag between pins to reorder. Built-in pins stay available.
+Open the four dots to search apps. Try "timer 15", "show cpu", "settings sound", "files report", "workspace work", "2+3*4" or "windows" and press Enter. Use arrow keys or Tab to move and Escape to dismiss. Use the mouse wheel to page through results. Right-click an indexed shortcut to pin it, then drag between pins to reorder. Click a grouped icon to cycle windows. Middle-click a pin to launch again. Use Customize and choose Help to try the controls or enable an optional launcher shortcut. F1 opens Help when the bar has focus.
 
-Click the clock for Home. The three tabs hold manually saved clipboard text, tasks and completed timer counts. Use the clipboard button to capture plain text, select an item to copy it or remove it with the cross. Avoid saving secrets. Add events as "13:00 Lunch" on the selected date. Home reads available Windows media sessions. The audio button on the bar opens Quick Settings.
+Click the clock for Home. The three tabs hold manually saved clipboard text, tasks and completed timer counts. Use the clipboard button to save text, links, file paths or images. Choose Customize and Clipboard to enable optional history until exit, filter results and pin items. Images stay in memory. Manual text and file saves and pins are encrypted. Avoid saving secrets. Add events as "13:00 Lunch" on the selected date. Home reads available Windows media sessions. The audio button on the bar opens Quick Settings.
 
-Click the workspace selector for five presets. Right-click the clock for options. Settings and local data live under %LOCALAPPDATA%\Veyra. For optional weather, recovery and display controls see WINDOWS_INTEGRATION.md.
+Open the gear to choose which islands appear. Network rates, active time and Show Desktop are optional. Click the workspace selector for five presets. Right-click the clock for Customize. Under Weather, search for a city and select the right region to enable Open-Meteo. Search queries and selected coordinates are sent to that provider. Enabled forecasts update at startup, every 30 minutes and on request. Settings and local data live under %LOCALAPPDATA%\Veyra. For optional weather, recovery and display controls see WINDOWS_INTEGRATION.md.
 
 Quit with the gear menu or veyra.exe --quit. For a portable copy, delete the extracted folder after quitting. Optional per-user installation uses veyra.exe --install. Quit and run veyra.exe --uninstall from the matching extracted archive to remove the installed copy and Start menu shortcut. Keep the original ZIP. Installation never enables startup. Settings and encrypted journal are retained. The companion is separate.
 

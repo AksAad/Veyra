@@ -1,4 +1,6 @@
-# VEYRA Modules
+# VEYRA Classic Modules
+
+> This document covers the original Classic workspace and optional Modules. VEYRA Native has a [separate implementation and data directory](https://github.com/AksAad/Veyra/blob/main/native/START-HERE.txt).
 
 Extract the companion ZIP and start `veyra-modules.exe`. You can use the strip independently. Left-click to edit `%LOCALAPPDATA%\Veyra\modules.json` in Notepad. Save, then middle-click the strip to reload. Right-click to close or run `veyra-modules.exe --quit`. Keep a clock in the list so the strip still has content when no other widget has a reading.
 

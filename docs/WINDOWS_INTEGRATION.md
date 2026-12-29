@@ -1,5 +1,7 @@
 # Windows integration and recovery
 
+> This document covers the original Classic workspace and optional Modules. VEYRA Native has a [separate implementation and data directory](https://github.com/AksAad/Veyra/blob/main/native/START-HERE.txt).
+
 | Command | Behavior |
 |---|---|
 | `veyra.exe` or `veyra.exe --try` | Start one preview per Windows session |
@@ -36,12 +38,20 @@ Use system, dark or light. Omit accent to use theme defaults. Focus accepts 1–
 
 ## Optional forecast
 
-With VEYRA closed, add `"weather": [51507, -128], "city": "London"` inside the existing JSON object, separated from other entries by a comma. Replace the example with latitude and longitude multiplied by 1000. Reopen VEYRA and select the cloud. This sends the coordinates to [Open-Meteo](https://open-meteo.com/) for current conditions and an hourly and five-day forecast. Click the forecast header to refresh. Set weather to null to disable. City is a local label. Check the provider's [terms](https://open-meteo.com/en/terms) for your usage.
+Choose **Customize → Weather → Choose a city**. Type a name, press Enter and select a match. Open-Meteo receives the search query and the selected city's coordinates. The pencil beside the forecast opens the city picker and the option to turn off weather. When enabled, forecasts update at startup, every 30 minutes and on manual refresh. The shell retries temporary request failures once.
+
+For manual setup, with VEYRA closed, add `"weather": [51507, -128], "city": "London"` inside the existing JSON object, separated from other entries by a comma. Replace the example with latitude and longitude multiplied by 1000. Reopen VEYRA. This sends the coordinates to [Open-Meteo](https://open-meteo.com/) for current conditions and an hourly and five-day forecast. Click the forecast header to refresh. Set weather to null to disable. City is a local label. Check the provider's [terms](https://open-meteo.com/en/terms) for your usage.
+
+## Keyboard and dock
+
+Press F1 with the bar focused or choose Customize → Help. The optional launcher shortcut applies across workspaces and starts disabled. Alt+Space can take over the system menu shortcut and Ctrl+Alt+V can conflict with other apps. Choose Off to release it. VEYRA uses RegisterHotKey and leaves other shortcuts untouched.
+
+Hovering an icon lifts it and gently magnifies adjacent icons. Pressing a grouped app button cycles through its visible windows. Middle-clicking a pin asks Windows for another launch. Some single-instance apps reuse their existing window.
 
 ## API boundaries
 
-- Visible, unowned, non-tool windows are filtered for DWM cloaking. This is a heuristic. Activation may be blocked by Windows foreground restrictions. A running window and its shortcut may appear separately.
+- Visible, unowned, non-tool windows are filtered for DWM cloaking. This is a heuristic. Activation may be blocked by Windows foreground restrictions. Grouping uses local executable paths, shell link metadata and known Windows aliases. Unresolved links, host processes and packaged apps may group imperfectly.
 - [IVirtualDesktopManager](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nn-shobjidl_core-ivirtualdesktopmanager) supports window membership and desktop IDs. It does not expose general desktop enumeration, switching or change events. No undocumented COM interface is used.
 - Per-monitor DPI awareness, work rectangles and display change messages drive placement. A borderless foreground window covering a monitor suppresses the preview on the next sample. Exclusive fullscreen and extremely small work areas still need coverage.
-- Connectivity is Windows' local connection indication. It does not prove internet reachability. An absent battery yields a settings icon. Core Audio controls endpoint volume. Brightness uses the [Windows WMI provider](https://learn.microsoft.com/en-us/windows/win32/wmicoreprov/wmisetbrightness-method-in-class-wmimonitorbrightnessmethods) for a single active panel, or DXVA2 for a supported physical monitor. Unavailable controls open Windows settings. Bluetooth, Wi-Fi, night light, power and mixer tiles open system pages. No system key hooks.
-- Custom rendering has keyboard navigation within the focused window. It still lacks a complete UI Automation tree, global keyboard entry, IME composition and translation. Windows high contrast overrides custom colours.
+- Connectivity is Windows' local connection indication. It does not prove internet reachability. The battery glyph tracks charge level and AC power. A device without a battery shows a power icon. Core Audio controls endpoint volume. Brightness uses the [Windows WMI provider](https://learn.microsoft.com/en-us/windows/win32/wmicoreprov/wmisetbrightness-method-in-class-wmimonitorbrightnessmethods) for a single active panel, or DXVA2 for a supported physical monitor. Unavailable controls open Windows settings. Bluetooth, Wi-Fi, night light, power and mixer tiles open system pages. No system key hooks.
+- Custom rendering has keyboard navigation within the focused window. It still lacks a complete UI Automation tree, IME composition and translation. Windows high contrast overrides custom colours.

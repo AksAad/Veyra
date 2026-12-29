@@ -1,10 +1,14 @@
 # Feature and verification matrix
 
+> This document covers the original Classic workspace and optional Modules. VEYRA Native has a [separate implementation and data directory](https://github.com/AksAad/Veyra/blob/main/native/START-HERE.txt).
+
 Benchmark [Smooth 0.6.0](https://github.com/fursonek/smooth/releases/tag/v0.6.0) plus the requested extensions. Each unchecked item is **Not started** unless annotated. **In progress** means partial coverage. **Implemented** means a working code path. **Tested** requires an automated test or recorded exercise. **Verified** requires acceptance on the intended systems. A check means Verified only.
+
+See the [comparison with Smooth](SCOPE.md) for the VEYRA additions.
 
 ## Preview notes
 
-Tested recovery here covers unchanged Explorer flags after orderly and forced preview termination. The restore command closes VEYRA. No test has hidden Explorer. The watchdog observes only. Volume and supported brightness have native controls. Other settings open Windows pages. Focus tracks completed countdowns. Stash only captures text by explicit request. The launcher includes commands while focused. File searches open Windows Search. No global shortcuts are intercepted. App discovery covers Start shortcuts and fixed defaults. Display support has been exercised on one desktop at multiple render scales.
+Tested recovery here covers unchanged Explorer flags after orderly and forced preview termination. The restore command closes VEYRA. No test has hidden Explorer. The watchdog observes only. Volume and supported brightness have native controls. Other settings open Windows pages. Focus tracks completed countdowns. Stash offers manual saves and optional session history. Images are memory-only. The launcher includes commands while focused. File searches open Windows Search. Launcher shortcuts default to off. App discovery covers Start shortcuts and fixed defaults. Display support has been exercised on one desktop at multiple render scales.
 
 | Foundation | State |
 | --- | --- |
@@ -21,11 +25,11 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 ## Additional upstream behavior
 
 - [ ] Reserve work area, intelligent occlusion hide, cursor-origin reveal and fullscreen exemptions
-- [ ] Import Explorer pin order, app grouping, new-window shortcuts, elevated-window fallback
+- [ ] Import Explorer pin order, new-window shortcuts, elevated-window fallback
 - [ ] Tray keyboard menus, double-click, overflow and recovery after Explorer restart
 - [ ] Hover player transport, player activation, quiet audio levels and output changes
 - [ ] Screenshot preview, timed stash, drag and annotate in Snipping Tool
-- [ ] Colour history, paste at previous focus, clear unpinned, bulk file drag
+- [ ] Colour history, paste at previous focus, bulk file drag
 - [ ] Natural language timers and events, ICS feeds, recurrence, time zones and countdowns
 - [ ] Steam, Store apps, shortcut arguments, file location, address detection, search aliases and accented search
 - [ ] Switcher filtering, number selection, Delete, minimized previews and graphics reset
@@ -45,7 +49,7 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 - [ ] Running application indicators. **Implemented**
 - [ ] Drag-and-drop application ordering. **Implemented**
 - [ ] Drag-and-drop island ordering.
-- [ ] Smooth icon hover animations. **Implemented**
+- [ ] Smooth icon hover animations. **Tested**
 - [ ] Application launch animations.
 - [ ] Window attention indicators.
 - [ ] Live window previews.
@@ -57,7 +61,7 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 - [ ] Main-monitor-only mode. **Implemented**
 - [ ] Per-monitor running application visibility. **Implemented**
 - [ ] Configurable icon sizes and spacing.
-- [ ] Show desktop functionality.
+- [ ] Show desktop functionality. **Implemented**
 - [ ] Notification-area and system tray integration.
 - [ ] Pinned notification-area icons.
 - [ ] Overflow handling. **Implemented**
@@ -96,23 +100,23 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 - [ ] Login-code detection.
 - [ ] Microphone and camera activity indicators.
 - [ ] Application and agent notifications.
-- [ ] Weather as an optional integration. **Implemented**
+- [ ] Weather as an optional integration. **Tested**
 - [ ] AI usage and subscription limits.
 - [ ] GitHub activity.
 
 ### D. Clipboard manager
 
-- [ ] Clipboard history. **In progress**
-- [ ] Text, image, link and file support. **In progress**
-- [ ] Search clipboard history. **Implemented**
-- [ ] Pin clipboard entries.
-- [ ] Filter by content type.
+- [ ] Clipboard history. **Implemented**
+- [ ] Text, image, link and file support. **Implemented**
+- [ ] Search clipboard history. **Tested**
+- [ ] Pin clipboard entries. **Implemented**
+- [ ] Filter by content type. **Tested**
 - [ ] Copy without immediately pasting. **Implemented**
 - [ ] Drag clipboard items into other applications.
-- [ ] Configurable retention.
+- [ ] Configurable retention. **Implemented**
 - [ ] Persistent local storage. **Implemented**
 - [ ] Sensitive clipboard exclusion. **In progress**
-- [ ] Password-manager privacy detection where supported.
+- [ ] Password-manager privacy detection where supported. **In progress**
 
 ### E. Quick settings
 
@@ -165,8 +169,8 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 - [ ] Disk usage and activity. **In progress**
 - [ ] Network throughput. **Tested**
 - [ ] Battery. **In progress**
-- [ ] Screen time.
-- [ ] Weather. **Implemented**
+- [ ] Screen time. **In progress** Active session time only.
+- [ ] Weather. **Tested**
 - [ ] GitHub activity.
 - [ ] AI usage limits.
 - [ ] Wallpaper and accent colour information.
@@ -234,7 +238,7 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 - [ ] Workspace profiles. **Implemented**
 - [ ] Window management actions. **In progress**
 - [ ] Quick settings. **Implemented**
-- [ ] Clipboard history.
+- [ ] Clipboard history. **In progress**
 - [ ] Automation commands.
 - [ ] Plugins.
 - [ ] Developer integrations.
@@ -244,7 +248,7 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 - [ ] Keyboard-first navigation. **Implemented**
 - [ ] User-defined commands.
 - [ ] Command categories.
-- [ ] Configurable shortcuts.
+- [ ] Configurable shortcuts. **Implemented**
 - [ ] Extensible command registration.
 
 ### E. Automation engine
@@ -340,7 +344,7 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 - [ ] Storage capacity. **Tested**
 - [ ] Disk activity.
 - [ ] Battery health where exposed.
-- [ ] Battery charging state.
+- [ ] Battery charging state. **In progress** AC power status and charge level.
 - [ ] Network throughput. **Tested**
 - [ ] Display information.
 - [ ] Refresh rate.
@@ -415,7 +419,7 @@ Tested recovery here covers unchanged Explorer flags after orderly and forced pr
 - [ ] Background processes.
 - [ ] Update verification status.
 - [ ] Security events.
-- [ ] Clipboard privacy settings.
+- [ ] Clipboard privacy settings. **In progress**
 
 ## 7. WINDOWS TASKBAR RECOVERY AND SYSTEM SAFETY
 

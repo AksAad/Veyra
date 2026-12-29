@@ -1,30 +1,32 @@
-# Preview 2 test record
+# Classic Preview 3 test record
 
-Windows 11 x64 build 26300, stable Rust MSVC, release profile with static CRT. One development laptop. This sample included other development work.
+Tested on one Windows 11 x64 laptop using stable Rust MSVC, the release profile and the static CRT. Measurements include normal background activity.
 
 | Measurement | Observation |
 | --- | ---: |
-| Shell executable with embedded JetBrains Mono | 952,320 bytes |
-| Optional Modules executable | 679,936 bytes |
-| Shell private memory after 25 seconds | 10.24 MiB |
-| Observer private memory | 1.75 MiB |
-| Modules private memory | 4.23 MiB |
-| Shell and Modules idle CPU over 20 seconds | 0.312% of one logical core each |
-| First presentation from inside the shell | 1,032 ms |
-| Mean cached bar redraw at 125% | 5.08 ms |
-| Mean dark Quick Settings redraw at 100% | 9.15 ms |
-| Mean Home redraw at 100% | 13.06 ms |
+| Shell executable | 766,976 bytes |
+| Optional Modules executable | 410,624 bytes |
+| Shell private memory after 25 seconds | 11.20 MiB |
+| Observer private memory | 1.79 MiB |
+| Modules private memory | 3.82 MiB |
+| Shell idle CPU over 20 seconds | 2.418% of one logical core |
+| Modules idle CPU over 20 seconds | 0.390% of one logical core |
+| First presentation from inside the shell | 926 ms |
+| Mean cached bar redraw at 125% | 5.77 ms |
+| Mean cached bar redraw with icon lift at 125% | 7.33 ms |
+| Mean dark Quick Settings redraw at 100% | 13.76 ms |
+| Mean dark Home redraw at 100% | 18.01 ms |
 
-First presentation exceeded the 500 ms goal in this run. The redraw values average eight repeated presentations after the initial draw. Private bytes exclude shared mappings. Working sets were approximately 47.1, 9.4 and 21.0 MiB for shell, observer and companion. These are observations, not peak or long-session measurements.
+First frame exceeded the 500 ms goal. A separate 60-second sample recorded 7.002% of one logical core for Classic and 0.364% for Modules. More profiling is needed. Redraw observations average eight repeated presentations per view after initial rendering. Private bytes exclude shared mappings. These short measurements do not establish long-session or peak usage.
 
 ## Checks
 
-- Formatting, strict Clippy and 17 standard tests. All 20 tests passed with the three interactive tests enabled in release mode. Run them on an interactive desktop with VEYRA and Modules closed using the command in the README.
-- Rendered ten native surfaces, checked bar stability, pointer hit testing and keyboard anchor calculations, including duplicate panel actions and edge clamping. Render scales were 100%, 125% and 150%. Windows exposed live volume and brightness readings. No hardware settings were changed.
-- Checked the Explorer taskbar flags after quit, safe mode, restore and forced preview termination. Explorer stayed enabled. No replacement or recovery from a hidden taskbar was tested.
-- Exercised per-user setup in temporary folders, refusal of mismatched binaries, DPAPI round trip, launcher commands, calculator, clock, memory, network counters and local status sharing. Started Modules before the shell and verified it stayed alive after shell exit. Both test processes exited cleanly.
-- Compared locked dependency names with [RustSec snapshot a2b2d22](https://github.com/RustSec/advisory-db/tree/a2b2d223778c83426a56eee2f20ae3eb3127c50e). Matching advisory patch thresholds are satisfied by serde_json 1.0.157 and windows 0.62.2. This limited check does not replace an independent audit.
+- Ran formatting, strict Clippy and 26 release tests. The interactive suite passed 25 tests with the public provider checked separately. Live geocoding and forecasts for London passed on retry after intermittent network failures. The service requires internet access.
+- Rendered [15 native surfaces](screens) at 100%, 125% or 150% scaling. Windows Composition created the glass host on all 15. The captures contain the foreground layer only. The desktop, driver, power mode and Windows transparency preference affect the final result. Futura was unavailable on this laptop. The captures use Century Gothic.
+- Checked stable bar coordinates, pointer hit rectangles and keyboard placement, including duplicate actions and edge clamping. Verified charge-level glyph changes, app aliases, grouped windows, clipboard migration and exclusion of ephemeral items from persisted data.
+- Verified unchanged Explorer flags on normal exit, safe mode, restore and forced preview termination. Explorer remained enabled throughout.
+- Exercised per-user setup in temporary folders, rejection of mismatched binaries, DPAPI round trips, launcher commands, calculator, memory, network counters and local status sharing. Started Modules before VEYRA, then verified that it stayed alive after shell exit. Both test programs exited cleanly.
 
 ## Outstanding validation
 
-Physical mixed-DPI monitors, docking, games, high contrast, screen readers, IME, deeper end-to-end keyboard and pointer workflows, real playback, online forecasts, hardware writes, long-running stability and signed upgrade or rollback drills remain open.
+Physical mixed-DPI monitors, high contrast, Futura typography, screen readers, IME, real clipboard and playback workflows, hardware writes, gaming, long-running stability and signed upgrade or rollback drills remain open.

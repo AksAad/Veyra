@@ -12,6 +12,20 @@ try {
     cargo build --workspace --release --locked
     if ($LASTEXITCODE) { throw 'Build failed' }
 
+    Push-Location native
+    try {
+        cargo fmt --all --check
+        if ($LASTEXITCODE) { throw 'Native formatting failed' }
+        cargo test --locked --workspace --profile fast --quiet -- --test-threads=1
+        if ($LASTEXITCODE) { throw 'Native tests failed' }
+        cargo build --locked --release -p smooth-shell -j 2
+        if ($LASTEXITCODE) { throw 'Native build failed' }
+        $native = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages |
+            Where-Object name -eq 'smooth-shell' | Select-Object -ExpandProperty version
+        if (!$native) { throw 'No native version' }
+    } finally {
+        Pop-Location
+    }
     $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages |
         Where-Object name -eq 'veyra-shell' | Select-Object -ExpandProperty version
     if (!$version) { throw 'No shell version' }
@@ -19,14 +33,18 @@ try {
         throw 'Use native x64 MSVC with the default target'
     }
     New-Item -ItemType Directory -Path dist -Force | Out-Null
-    $common = @('LICENSE','assets/JetBrainsMono-OFL.txt','docs/SECURITY.md',
+    $common = @('LICENSE','docs/SECURITY.md',
         'docs/WINDOWS_INTEGRATION.md','docs/THREAT_MODEL.md','docs/TESTING.md','docs/MODULES.md')
     $packages = [ordered]@{
-        "Veyra-$version-preview.2-windows-x64.zip" = @('target/release/veyra.exe','docs/START-HERE.txt')
-        "Veyra-Modules-$version-preview.2-windows-x64.zip" = @('target/release/veyra-modules.exe')
+        "Veyra-Classic-$version-preview.3-windows-x64.zip" = @('target/release/veyra.exe','docs/START-HERE.txt')
+        "Veyra-Modules-$version-preview.3-windows-x64.zip" = @('target/release/veyra-modules.exe')
     }
+    $nativeName = "Veyra-$native-preview.1-windows-x64.zip"
+    $packages[$nativeName] = @('native/target/release/veyra.exe','native/START-HERE.txt','native/NOTICE.md',
+        'native/LICENSE','native/TESTING.md','native/crates/compose/LICENSE-APACHE','native/crates/compose/LICENSE-MIT')
     $sums = foreach ($name in $packages.Keys) {
-        $files = $packages[$name] + $common
+        $files = $packages[$name]
+        if ($name -ne $nativeName) { $files += $common }
         Compress-Archive -LiteralPath $files -DestinationPath "dist/$name" -Force
         $hash = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
         "$hash  $name"

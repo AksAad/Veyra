@@ -1,58 +1,54 @@
-# VEYRA
+# VEYRA Native
 
-A small, native Windows 11 taskbar written in Rust. **Preview 2 starts in `--try` mode** and keeps Explorer available. No administrator privileges or web runtime required.
+A Windows 11 taskbar and desktop shell written in Rust. The compact layout has a left-aligned launcher and apps, live window previews, a contextual center and a right-aligned notification area. It uses Win32, DirectWrite, Direct2D, Windows Composition and DWM. No browser engine or administrator access is required.
 
-[Download VEYRA for Windows x64](https://github.com/AksAad/Veyra/releases/download/v0.1.0-preview.2/Veyra-0.1.0-preview.2-windows-x64.zip) · [Optional Modules](https://github.com/AksAad/Veyra/releases/download/v0.1.0-preview.2/Veyra-Modules-0.1.0-preview.2-windows-x64.zip) · [SHA-256](https://github.com/AksAad/Veyra/releases/download/v0.1.0-preview.2/SHA256SUMS.txt) · [All releases](https://github.com/AksAad/Veyra/releases)
+**[Download VEYRA Native for Windows x64](https://github.com/AksAad/Veyra/releases/download/v0.6.1-preview.1/Veyra-0.6.1-preview.1-windows-x64.zip)** · [Release notes](https://github.com/AksAad/Veyra/releases/tag/v0.6.1-preview.1) · [SHA-256](https://github.com/AksAad/Veyra/releases/download/v0.6.1-preview.1/SHA256SUMS.txt)
 
-![Floating bar at 125%](docs/screens/bar.png)
+![Compact taskbar rendered at 125%](native/screens/bar.png)
 
-## Get started
+## Start in preview
 
-Extract the ZIP and launch `veyra.exe`. The buttons use Windows icons and JetBrains Mono. Press Escape to dismiss a panel. Right-click the clock for options or run `veyra.exe --quit` to exit. For a per-user Start menu shortcut run `veyra.exe --install`. Keep the extracted version for `veyra.exe --uninstall`. Packages are unsigned.
+Extract the ZIP and double-click `veyra.exe`. The default is **`--try`**. It leaves Explorer visible and keeps Windows keyboard shortcuts intact. Run `veyra.exe --quit` to close the preview. The download is unsigned. See [first steps, privacy and recovery](native/START-HERE.txt) before enabling deeper integration.
 
-| Click | What opens |
+| Control | How to use it |
 | --- | --- |
-| Four dots | Apps, pinned shortcuts, recent launches and typed commands |
-| Clock or center pill | Media, timers, saved text, tasks and weekly calendar |
-| Network or speaker | Volume, brightness where available and Windows settings |
-| CPU, memory or disk | Processor history, storage and live network rates |
-| Workspace | Personal, Coding, Work, Study or Gaming |
-| Cloud | Optional [Open-Meteo](https://open-meteo.com/) forecast |
-| Gear | Theme, edge, islands, monitor choice, motion and exit |
+| Start and Search | Browse apps, type a query or right-click a result for more actions. |
+| Task View | Open Windows Task View. Right-click for the VEYRA app list. |
+| App icon | Hover to magnify it and see its windows. Click to switch, right-click for actions and drag to reorder. |
+| Clock | Open Home for media, timers, tasks, calendar and Stash. Enable clipboard history in Privacy. |
+| Network, volume or battery | Open Quick Settings. Select Customize for appearance controls. |
+| Tray arrow | In preview, request Explorer’s hidden icons or focus the notification area. In replacement mode, open the native tray controls. |
+| Home gear | Manage the bar layout, monitors, shortcuts, optional usage sources, weather and privacy. |
 
-Type `open notepad`, `timer 15`, `workspace study`, `files report`, `show cpu`, `volume 40` or `2+3*4` in the launcher. Press Enter to act. Calculations copy the result. `windows` opens a switcher with left and right snap actions. The clipboard icon in Home explicitly saves eligible text. Enter an event as `13:00 Lunch`. See [first steps](docs/START-HERE.txt), [settings and recovery](docs/WINDOWS_INTEGRATION.md) and [Modules](docs/MODULES.md).
+An idle center stays clear. Timer, music and notification controls appear when relevant. The dock uses compositor springs and observes the Windows animation setting. Futura is used if available, with a Segoe UI Variable fallback. No font is bundled.
 
-| Home | Quick settings |
+| Start | Quick Settings |
 | --- | --- |
-| ![Dark Home](docs/screens/dark.png) | ![Light Quick Settings](docs/screens/light.png) |
+| ![Start](native/screens/start.png) | ![Quick Settings](native/screens/quick.png) |
+| ![Home](native/screens/home.png) | ![Clipboard](native/screens/clips.png) |
 
-![Launcher](docs/screens/apps.png)
+These are deterministic examples rendered by the native program with sample data. The running shell reads actual apps, devices and sessions. See the [test record](native/TESTING.md) for checks against the running desktop and remaining hardware tests.
 
-These are safe-mode captures of the Windows rendering surfaces. [More captures](docs/screens) include light Home, dark controls, profiles and system readings. Empty panels reflect the absence of saved items or a connected media session.
+## Integration and data
 
-## Scope
+The [Smooth source baseline](https://github.com/fursonek/smooth/tree/bbcdaf1a2dc7febc5678e9939f3511c590cc67dc) supplies the shell, platform integrations, motion, composition, shapes and core crates. [Commit 31a2ef7](https://github.com/AksAad/Veyra/commit/31a2ef7) records that port before the visual changes. See [upstream architecture](native/docs/DESIGN.md), [changes and licensing](native/NOTICE.md) and [upstream releases](https://github.com/fursonek/smooth/releases).
 
-The preview supports one active flyout per monitor. Translucency comes from layered windows. Full backdrop blur, tray replication, live Alt+Tab previews, notification history, automation, developer services, signed updates and full accessibility support remain open. Some controls open Windows pages. The observer records taskbar state and does not hide it. See the [feature matrix](docs/FEATURES.md), [security notes](docs/SECURITY.md) and [threat model](docs/THREAT_MODEL.md).
+- Native stores data under `%LOCALAPPDATA%\Veyra Native`. Clipboard history, notification access, AI usage sources and automatic update checks start off. Local files can contain sensitive information. See [storage details](native/START-HERE.txt).
+- Native tray hosting, global Windows-key routing and Explorer replacement require the explicit `--replace` launch path and the corresponding preferences. Replacement is experimental and unverified here. Avoid combining it with other replacement shells.
+- **[Classic](CLASSIC.md)** is the original separate Rust shell with workspace presets, launcher commands and the encrypted journal. [Modules](docs/MODULES.md) works independently. Its optional profile and timer link currently uses Classic. Keep the two shells separate. They use different data formats.
 
-## Build
+## Build and test
 
-Use stable Rust x64 MSVC with Visual Studio C++ Build Tools and the Windows SDK.
+Use current stable x64 MSVC Rust, the Windows SDK and Visual Studio C++ Build Tools. From the repository root in PowerShell run these commands for Native.
 
 ```powershell
-cargo run
-cargo run -p veyra-modules
-cargo fmt --all --check
-cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
-./scripts/package.ps1
+Set-Location native
+cargo run --locked --profile fast -p smooth-shell -- --try
+cargo test --workspace --locked --profile fast -- --test-threads=1
+cargo build --release --locked -p smooth-shell
+./verify.ps1 -Profile release
 ```
 
-Run each program separately. The packaging script checks formatting, lint and tests and creates two ZIPs and a checksum file in `dist`. To run the additional interactive tests, quit both programs first. This refreshes captures, starts temporary preview instances and forcibly ends one test instance.
+Quit the running preview before the live test. Run `./scripts/package.ps1` from the repository root to test and package Native, Classic and Modules separately. Root-level `cargo run` builds Classic.
 
-```powershell
-cargo test --release --workspace --locked -- --include-ignored --test-threads=1 --nocapture
-```
-
-[Testing](docs/TESTING.md) · [Architecture and reference audit](docs/ARCHITECTURE.md) · [Design system](docs/DESIGN_SYSTEM.md)
-
-Original implementation under [MIT](LICENSE). [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) uses the [SIL Open Font License](assets/JetBrainsMono-OFL.txt). Windows bindings use [windows-rs](https://github.com/microsoft/windows-rs). Behavioral references include [Smooth](https://github.com/fursonek/smooth), [Smooth releases](https://github.com/fursonek/smooth/releases), [YASB](https://github.com/amnweb/yasb) and [YASB documentation](https://github.com/amnweb/yasb/wiki).
+The Native distribution is [GPL-3.0-only](native/LICENSE). The [root MIT license](LICENSE) applies to Classic and Modules. [Source archive for this release](https://github.com/AksAad/Veyra/archive/refs/tags/v0.6.1-preview.1.zip).
