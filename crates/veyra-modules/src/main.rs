@@ -105,12 +105,12 @@ fn run(h: HWND) -> Result<(), &'static str> {
                     if x + w > width as f32 - 38. {
                         break;
                     }
-                    c.rect([x, 5., w - 6., 38.], 19., bg);
+                    c.rect([x, 5., w - 6., 38.], 11., bg);
                     c.glyph([x + 3., 5., 32., 38.], v.icon, 14., accent);
                     c.text([x + 32., 5., w - 40., 38.], &v.text, Paint(11., fg, false));
                     x += w;
                 }
-                c.rect([x, 5., 36., 38.], 18., bg);
+                c.rect([x, 5., 36., 38.], 11., bg);
                 c.glyph([x, 5., 36., 38.], "\u{E713}", 15., fg);
                 let (cx, cy) = c.dimensions();
                 unsafe {

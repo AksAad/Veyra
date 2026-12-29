@@ -18,7 +18,7 @@ use windows_sys::Win32::{
 };
 
 pub fn protect(bytes: &[u8], encrypt: bool) -> std::io::Result<Vec<u8>> {
-    if bytes.is_empty() || bytes.len() > 1_048_576 {
+    if bytes.is_empty() || bytes.len() > 4_194_304 {
         return Err(std::io::ErrorKind::InvalidData.into());
     }
     unsafe {
@@ -64,52 +64,213 @@ impl Drop for Clipboard {
         }
     }
 }
-pub fn clipboard_text() -> Option<String> {
+pub enum ClipboardItem {
+    Text(String),
+    Files(Vec<String>),
+    Image(Vec<u8>, bool, u32, u32),
+}
+pub fn read_clipboard(automatic: bool) -> Option<ClipboardItem> {
     unsafe {
         if OpenClipboard(null_mut()) == 0 {
             return None;
         }
-        let _guard = Clipboard;
-        for name in [
+        let _lock = Clipboard;
+        let owner = GetClipboardOwner();
+        if !owner.is_null() {
+            let mut pid = 0;
+            GetWindowThreadProcessId(owner, &mut pid);
+            if automatic && pid == std::process::id() {
+                return None;
+            }
+            if let Some(path) = process_image(pid) {
+                let name = path.file_name()?.to_string_lossy().to_lowercase();
+                if [
+                    "1password",
+                    "bitwarden",
+                    "keepass",
+                    "lastpass",
+                    "dashlane",
+                    "protonpass",
+                    "enpass",
+                    "nordpass",
+                ]
+                .iter()
+                .any(|k| name.contains(k))
+                {
+                    return None;
+                }
+            }
+        }
+        for key in [
             w!("ExcludeClipboardContentFromMonitorProcessing"),
             w!("CanIncludeInClipboardHistory"),
             w!("CanUploadToCloudClipboard"),
             w!("Clipboard Viewer Ignore"),
             w!("Clipboard History Exclusion"),
+            w!("org.nspasteboard.ConcealedType"),
         ] {
-            if IsClipboardFormatAvailable(RegisterClipboardFormatW(name)) != 0 {
+            if IsClipboardFormatAvailable(RegisterClipboardFormatW(key)) != 0 {
                 return None;
             }
         }
-        let h = GetClipboardData(13);
+        if IsClipboardFormatAvailable(15) != 0 {
+            let h = GetClipboardData(15);
+            if h.is_null() {
+                return None;
+            }
+            let n = DragQueryFileW(h, u32::MAX, null_mut(), 0);
+            if !(1..=32).contains(&n) {
+                return None;
+            }
+            let mut files = Vec::new();
+            for i in 0..n {
+                let size = DragQueryFileW(h, i, null_mut(), 0);
+                if !(1..=4096).contains(&size) {
+                    return None;
+                }
+                let mut path = vec![0; size as usize + 1];
+                if DragQueryFileW(h, i, path.as_mut_ptr(), size + 1) != size {
+                    return None;
+                }
+                files.push(String::from_utf16(&path[..size as usize]).ok()?);
+            }
+            return Some(ClipboardItem::Files(files));
+        }
+        if IsClipboardFormatAvailable(13) != 0 {
+            let raw = clipboard_bytes(13, 16386)?;
+            let units = raw
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|v| u16::from_le_bytes([v[0], v[1]]))
+                .take_while(|v| *v != 0)
+                .collect::<Vec<_>>();
+            let text = String::from_utf16(&units).ok()?;
+            let digits = text.trim().chars().filter(|ch| ch.is_ascii_digit()).count();
+            if automatic
+                && (4..=8).contains(&digits)
+                && text
+                    .trim()
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || c == ' ' || c == '-')
+            {
+                return None;
+            }
+            return Some(ClipboardItem::Text(text));
+        }
+        let png = RegisterClipboardFormatW(w!("PNG"));
+        for format in [png, 8] {
+            if format == 0 || IsClipboardFormatAvailable(format) == 0 {
+                continue;
+            }
+            if let Some(bytes) = clipboard_bytes(format, 8 * 1024 * 1024)
+                && let Some((x, y)) = image_size(&bytes, format == png)
+            {
+                return Some(ClipboardItem::Image(bytes, format == png, x, y));
+            }
+        }
+        None
+    }
+}
+fn image_size(bytes: &[u8], png: bool) -> Option<(u32, u32)> {
+    let read = |i| bytes.get(i..i + 4)?.try_into().ok();
+    let (width, height) = if png {
+        if !bytes.starts_with(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR") {
+            return None;
+        }
+        (u32::from_be_bytes(read(16)?), u32::from_be_bytes(read(20)?))
+    } else {
+        let offset = u32::from_le_bytes(read(0)?);
+        let width = u32::from_le_bytes(read(4)?);
+        let height = i32::from_le_bytes(read(8)?).unsigned_abs();
+        let bits = u16::from_le_bytes(bytes.get(14..16)?.try_into().ok()?);
+        if !(40..=124).contains(&offset)
+            || !matches!(bits, 24 | 32)
+            || u32::from_le_bytes(read(16)?) != 0
+        {
+            return None;
+        }
+        let row = (width as usize * bits as usize).div_ceil(32) * 4;
+        if row
+            .checked_mul(height as usize)?
+            .checked_add(offset as usize)?
+            > bytes.len()
+        {
+            return None;
+        }
+        (width, height)
+    };
+    (width > 0 && height > 0 && width as u64 * height as u64 <= 32_000_000)
+        .then_some((width, height))
+}
+unsafe fn clipboard_bytes(format: u32, max: usize) -> Option<Vec<u8>> {
+    unsafe {
+        let h = GetClipboardData(format);
         if h.is_null() {
             return None;
         }
-        let len = GlobalSize(h) / 2;
-        if !(2..=8193).contains(&len) {
+        let len = GlobalSize(h);
+        if !(1..=max).contains(&len) {
             return None;
         }
-        let p = GlobalLock(h);
-        if p.is_null() {
+        let ptr = GlobalLock(h);
+        if ptr.is_null() {
             return None;
         }
-        let data = std::slice::from_raw_parts(p.cast::<u16>(), len);
-        let value =
-            String::from_utf16(&data[..data.iter().position(|&v| v == 0).unwrap_or(len)]).ok();
+        let bytes = std::slice::from_raw_parts(ptr.cast::<u8>(), len).to_vec();
         GlobalUnlock(h);
-        value
+        Some(bytes)
     }
 }
 /// # Safety
-/// owner is a live VEYRA window.
-pub unsafe fn copy_text(owner: HWND, text: &str) -> bool {
+/// The handle must refer to a live window on the calling thread.
+pub unsafe fn copy_files(owner: HWND, files: &[String]) -> bool {
+    // CF_HDROP stores a DROPFILES header followed by a double-NUL terminated UTF-16 list.
+    let mut buf = vec![0u8; 20];
+    buf[0] = 20;
+    buf[16] = 1;
+    for file in files {
+        if file.contains('\0') || file.is_empty() {
+            return false;
+        }
+        for unit in wide(file) {
+            buf.extend_from_slice(&unit.to_le_bytes())
+        }
+    }
+    buf.extend_from_slice(&[0, 0]);
+    unsafe { copy_format(owner, 15, &buf) }
+}
+/// # Safety
+/// The handle must refer to a live window on the calling thread.
+pub unsafe fn copy_image(owner: HWND, data: &[u8], png: bool) -> bool {
+    if image_size(data, png).is_none() {
+        return false;
+    }
     unsafe {
-        let units = wide(text);
+        let format = if png {
+            RegisterClipboardFormatW(w!("PNG"))
+        } else {
+            8
+        };
+        format != 0 && copy_format(owner, format, data)
+    }
+}
+/// # Safety
+/// The handle must refer to a live window on the calling thread.
+pub unsafe fn copy_text(owner: HWND, text: &str) -> bool {
+    let bytes = wide(text)
+        .into_iter()
+        .flat_map(u16::to_le_bytes)
+        .collect::<Vec<_>>();
+    unsafe { copy_format(owner, 13, &bytes) }
+}
+unsafe fn copy_format(owner: HWND, format: u32, data: &[u8]) -> bool {
+    unsafe {
         if OpenClipboard(owner) == 0 {
             return false;
         }
         let _guard = Clipboard;
-        let h = GlobalAlloc(GMEM_MOVEABLE, units.len() * 2);
+        let h = GlobalAlloc(GMEM_MOVEABLE, data.len());
         if h.is_null() {
             return false;
         }
@@ -118,16 +279,15 @@ pub unsafe fn copy_text(owner: HWND, text: &str) -> bool {
             GlobalFree(h);
             return false;
         }
-        std::ptr::copy_nonoverlapping(units.as_ptr(), p.cast(), units.len());
+        std::ptr::copy_nonoverlapping(data.as_ptr(), p.cast(), data.len());
         GlobalUnlock(h);
-        if EmptyClipboard() == 0 || SetClipboardData(13, h).is_null() {
+        if EmptyClipboard() == 0 || SetClipboardData(format, h).is_null() {
             GlobalFree(h);
             return false;
         }
         true
     }
 }
-
 #[derive(Default)]
 pub struct Metrics {
     pub cpu: Vec<u32>,

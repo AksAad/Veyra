@@ -103,6 +103,11 @@ impl Ui<'_, '_> {
         self.strong([57., 546., 224., 42.], active, 12., p.ink);
         self.hit([18., 546., 230., 42.], Action::Open(Panel::Profiles));
         self.button(
+            [464., 548., 36., 36.],
+            Action::Open(Panel::Guide),
+            "\u{E897}",
+        );
+        self.button(
             [504., 548., 36., 36.],
             Action::Open(Panel::Options),
             "\u{E713}",
@@ -141,7 +146,7 @@ impl Ui<'_, '_> {
             Action::Open(Panel::Options),
             "\u{E713}",
         );
-        c.gradient([18., 80., 420., 116.], 20., 0x366e5389, 0x207f6872);
+        c.gradient([18., 80., 420., 116.], 14., 0x366e5389, 0x207f6872);
         c.gradient([30., 92., 92., 92.], 14., 0xbbd39562, 0xbf625579);
         self.glyph([30., 92., 92., 92.], "\u{E8D6}", 32., 0xfffbf4ee);
         if let Some(t) = &s.track {
@@ -207,7 +212,7 @@ impl Ui<'_, '_> {
             self.button([132., 146., 36., 36.], Action::Setting(5), "\u{E9E9}");
         }
         self.button([394., 88., 34., 34.], Action::Setting(2), "\u{E767}");
-        c.rect([18., 206., 420., 52.], 16., p.fade);
+        c.rect([18., 206., 420., 52.], 12., p.fade);
         let rem = s.focus.remaining(Instant::now());
         self.glyph([20., 206., 35., 52.], "\u{E916}", 16., p.ink);
         let txt = if s.input == Input::Timer {
@@ -270,8 +275,13 @@ impl Ui<'_, '_> {
             if hot || s.tab == i as u8 {
                 c.rect(b, 9., p.hot)
             }
-            self.glyph([x + 30., 271., 44., 30.], glyph, 15., p.ink);
-            self.center([x + 72., 271., 30., 30.], &count.to_string(), 11., p.ink);
+            self.glyph([x + 10., 271., 30., 30.], glyph, 14., p.ink);
+            self.center(
+                [x + 36., 271., 84., 30.],
+                &format!("{}  {count}", ["Stash", "To do", "Timers"][i]),
+                12.,
+                p.ink,
+            );
         }
         if s.tab == 2 {
             self.text(
@@ -289,11 +299,6 @@ impl Ui<'_, '_> {
             );
         } else {
             let clips = s.tab == 0;
-            let items = if clips {
-                &s.journal.clips
-            } else {
-                &s.journal.tasks
-            };
             let input = if clips { Input::Filter } else { Input::Task };
             let draft = if s.input == input {
                 format!("{}|", s.draft)
@@ -302,62 +307,48 @@ impl Ui<'_, '_> {
             } else {
                 "Add a task".into()
             };
-            c.rect([20., 314., 366., 34.], 11., p.fade);
-            self.hit([20., 314., 366., 34.], Action::Edit(input));
+            let b = [20., 314., if clips { 320. } else { 366. }, 34.];
+            c.rect(b, 11., p.fade);
+            self.hit(b, Action::Edit(input));
             self.glyph(
                 [22., 314., 36., 34.],
                 if clips { "\u{E721}" } else { "\u{E710}" },
                 14.,
                 p.secondary,
             );
-            self.text([60., 314., 320., 34.], &draft, 11., p.secondary);
-            self.button(
-                [392., 313., 40., 36.],
-                if clips { Action::Stash } else { Action::Submit },
-                if clips { "\u{E77F}" } else { "\u{E73E}" },
-            );
-            let filter = if s.input == Input::Filter {
-                s.draft.to_lowercase()
-            } else {
-                String::new()
-            };
-            let mut n = 0;
-            for (row, (i, item)) in items
-                .iter()
-                .enumerate()
-                .filter(|(_, item)| filter.is_empty() || item.to_lowercase().contains(&filter))
-                .skip(s.scroll)
-                .take(3)
-                .enumerate()
-            {
-                let y = 358. + 42. * row as f32;
-                n += 1;
-                c.rect([25., y, 34., 34.], 10., p.fade);
-                self.glyph(
-                    [25., y, 34., 34.],
-                    if clips { "\u{E8C8}" } else { "\u{E739}" },
-                    14.,
-                    p.secondary,
+            self.text([60., 314., 274., 34.], &draft, 11., p.secondary);
+            if clips {
+                self.button(
+                    [346., 313., 40., 36.],
+                    Action::Open(Panel::Clipboard),
+                    "\u{E740}",
                 );
-                self.text([67., y, 318., 34.], item, 12., p.ink);
-                if clips {
-                    self.hit([25., y, 358., 34.], Action::Copy(i));
-                } else {
-                    self.hit([25., y, 358., 34.], Action::Delete(1, i));
+                self.button([392., 313., 40., 36.], Action::Stash, "\u{E77F}");
+                self.clip_rows(354., 3);
+            } else {
+                self.button([392., 313., 40., 36.], Action::Submit, "\u{E73E}");
+                for (row, (i, item)) in s
+                    .journal
+                    .tasks
+                    .iter()
+                    .enumerate()
+                    .skip(s.scroll)
+                    .take(3)
+                    .enumerate()
+                {
+                    let y = 354. + row as f32 * 42.;
+                    self.button([21., y, 38., 36.], Action::Delete(1, i), "\u{E739}");
+                    self.text([67., y, 315., 36.], item, 12., p.ink);
+                    self.button([393., y, 36., 36.], Action::Delete(1, i), "\u{E711}");
                 }
-                self.button([393., y, 36., 34.], Action::Delete(s.tab, i), "\u{E711}");
-            }
-            if n == 0 {
-                self.center(
-                    [24., 363., 408., 85.],
-                    if clips {
-                        "Use the clipboard icon to save text"
-                    } else {
-                        "No open tasks"
-                    },
-                    11.,
-                    p.secondary,
-                )
+                if s.journal.tasks.is_empty() {
+                    self.center(
+                        [23., 367., 410., 80.],
+                        "Type a task and press Enter",
+                        12.,
+                        p.secondary,
+                    )
+                }
             }
         }
         if !s.notice.is_empty() {
@@ -489,7 +480,7 @@ impl Ui<'_, '_> {
             if let Some(level) = value {
                 self.hit(b, cmd);
                 let fill = 352. * level as f32 / 100.;
-                c.rect([16., y, fill, 38.], 19., p.accent);
+                c.rect([16., y, fill, 38.], 12., p.accent);
                 self.glyph(
                     [17., y, 38., 38.],
                     icon,
@@ -528,7 +519,7 @@ impl Ui<'_, '_> {
                 if accent { "Dark" } else { "Light" },
             ),
             (Action::Setting(7), "\u{E722}", "Screenshot"),
-            (Action::Setting(8), "\u{E2B1}", "Colors"),
+            (Action::Open(Panel::Options), "\u{E713}", "Customize"),
             (Action::Setting(9), "\u{E708}", "Night light"),
             (Action::Setting(5), "\u{E9E9}", "Mixer"),
             (Action::Setting(11), "\u{E776}", "Access"),
@@ -554,7 +545,7 @@ impl Ui<'_, '_> {
             self.glyph([x, y + 3., 82., 38.], icon, 17., ink);
             self.center([x, y + 37., 82., 22.], label, 10., ink)
         }
-        self.glyph([14., 405., 32., 40.], "\u{E850}", 15., p.ink);
+        self.glyph([14., 405., 32., 40.], s.stats.battery_icon(), 17., p.ink);
         self.text(
             [46., 405., 174., 40.],
             &s.stats
@@ -605,41 +596,301 @@ impl Ui<'_, '_> {
             }
         }
     }
+    fn clip_rows(&mut self, y: f32, count: usize) {
+        let s = self.s;
+        let p = self.p;
+        let mut shown = false;
+        for (row, (i, clip)) in s.filtered().skip(s.scroll).take(count).enumerate() {
+            shown = true;
+            let y = y + 42. * row as f32;
+            let b = [21., y, 324., 36.];
+            let hot = self.hit(b, Action::Copy(i));
+            if hot {
+                self.c.rect(b, 10., p.hot)
+            }
+            self.c.rect([24., y + 1., 34., 34.], 10., p.fade);
+            self.glyph(
+                [24., y, 34., 36.],
+                ["", "\u{E8E9}", "\u{E71B}", "\u{E8A5}", "\u{EB9F}"][clip.kind()],
+                15.,
+                p.ink,
+            );
+            self.text(
+                [66., y, 273., 36.],
+                &clip.text.replace(['\r', '\n'], " "),
+                12.,
+                p.ink,
+            );
+            if clip.image.is_empty() {
+                let b = [348., y, 39., 36.];
+                let hot = self.hit(b, Action::PinClip(i));
+                self.glyph(
+                    b,
+                    if clip.pinned { "\u{E77A}" } else { "\u{E718}" },
+                    14.,
+                    if clip.pinned || hot {
+                        p.accent
+                    } else {
+                        p.secondary
+                    },
+                );
+            }
+            self.button([394., y, 36., 36.], Action::Delete(0, i), "\u{E711}");
+        }
+        if !shown {
+            self.center(
+                [18., y + 18., 420., 38.],
+                if s.journal.clips.is_empty() {
+                    "Save a copy with the clipboard button"
+                } else {
+                    "No matching items"
+                },
+                13.,
+                p.ink,
+            );
+            self.center(
+                [18., y + 49., 420., 26.],
+                "Text, links, files and images",
+                11.,
+                p.secondary,
+            );
+        }
+    }
+    pub(super) fn clipboard(&mut self) {
+        let s = self.s;
+        let p = self.p;
+        self.strong([20., 12., 215., 40.], "Clipboard", 18., p.ink);
+        let clear = [259., 14., 177., 34.];
+        if self.hit(clear, Action::Clear) || s.confirm_clear {
+            self.c.rect(clear, 11., p.hot)
+        }
+        self.center(
+            clear,
+            if s.confirm_clear {
+                "Confirm clear"
+            } else {
+                "Clear unpinned"
+            },
+            12.,
+            p.ink,
+        );
+        self.c.rect([18., 57., 368., 38.], 12., p.fade);
+        self.hit([18., 57., 368., 38.], Action::Edit(Input::Filter));
+        self.glyph([20., 57., 38., 38.], "\u{E721}", 14., p.secondary);
+        self.text(
+            [58., 57., 320., 38.],
+            if s.draft.is_empty() {
+                "Search clipboard"
+            } else {
+                &s.draft
+            },
+            13.,
+            p.ink,
+        );
+        self.button([393., 57., 42., 38.], Action::Stash, "\u{E77F}");
+        for (i, label) in ["All", "Text", "Links", "Files", "Images"]
+            .iter()
+            .enumerate()
+        {
+            let b = [18. + i as f32 * 85., 105., 80., 32.];
+            let hot = self.hit(b, Action::Kind(i));
+            self.c.rect(
+                b,
+                11.,
+                if s.kind == i {
+                    p.accent
+                } else if hot {
+                    p.hot
+                } else {
+                    p.fade
+                },
+            );
+            self.center(b, label, 11., if s.kind == i { p.contrast } else { p.ink });
+        }
+        self.clip_rows(147., 5);
+        let total = s.filtered().count();
+        if s.scroll > 0 {
+            self.button([18., 354., 38., 30.], Action::Page(-1), "\u{E76B}")
+        }
+        if s.scroll + 5 < total {
+            self.button([399., 354., 38., 30.], Action::Page(1), "\u{E76C}")
+        }
+        let hint = format!("{} items   ·   Click to copy, pin to keep", total);
+        self.center(
+            [55., 354., 346., 30.],
+            if s.notice.is_empty() {
+                &hint
+            } else {
+                &s.notice
+            },
+            11.,
+            p.secondary,
+        );
+        for (b, act, label, on) in [
+            (
+                [18., 394., 260., 38.],
+                Action::Watch,
+                if s.watching {
+                    "Stop clipboard history"
+                } else {
+                    "Enable history until exit"
+                }
+                .to_string(),
+                s.watching,
+            ),
+            (
+                [286., 394., 151., 38.],
+                Action::Limit,
+                format!("Limit · {}", s.prefs.history_limit),
+                false,
+            ),
+        ] {
+            let hot = self.hit(b, act);
+            self.c.rect(
+                b,
+                13.,
+                if on {
+                    p.accent
+                } else if hot {
+                    p.hot
+                } else {
+                    p.fade
+                },
+            );
+            self.center(b, &label, 12., if on { p.contrast } else { p.ink });
+        }
+        self.center(
+            [12., 438., 432., 22.],
+            "History can include private copies. Images stay in memory.",
+            11.,
+            p.secondary,
+        );
+        self.center(
+            [12., 460., 432., 20.],
+            "Manual saves and pins are encrypted on this device.",
+            11.,
+            p.secondary,
+        );
+    }
+    pub(super) fn city(&mut self) {
+        let p = self.p;
+        let s = self.s;
+        self.strong([20., 10., 270., 45.], "Choose a city", 18., p.ink);
+        self.button(
+            [347., 14., 36., 36.],
+            Action::Open(Panel::Weather),
+            "\u{E72B}",
+        );
+        self.c.rect([18., 61., 316., 41.], 13., p.fade);
+        self.hit([18., 61., 316., 41.], Action::Edit(Input::Town));
+        self.text(
+            [30., 61., 292., 41.],
+            if s.draft.is_empty() {
+                "City or postal code"
+            } else {
+                &s.draft
+            },
+            13.,
+            p.ink,
+        );
+        let go = [342., 61., 41., 41.];
+        self.hit(go, Action::FindTown);
+        self.c.rect(go, 14., p.accent);
+        self.glyph(go, "\u{E721}", 16., p.contrast);
+        self.text([21., 106., 364., 30.], &s.town_status, 12., p.secondary);
+        for (i, town) in s.towns.iter().enumerate() {
+            let y = 139. + i as f32 * 44.;
+            let b = [18., y, 364., 39.];
+            let hot = self.hit(b, Action::ChooseTown(i));
+            self.c.rect(b, 11., if hot { p.hot } else { p.fade });
+            self.strong([30., y, 135., 39.], &town.name, 12., p.ink);
+            self.text([169., y, 185., 39.], &town.context, 11., p.secondary);
+            self.glyph([354., y, 22., 39.], "\u{E76C}", 11., p.ink)
+        }
+        if s.towns.is_empty() {
+            self.sky([165., 163., 70., 70.], Some(2));
+            self.center(
+                [20., 248., 360., 30.],
+                "Press Enter to search, then choose a result.",
+                13.,
+                p.ink,
+            );
+            if s.prefs.weather.is_some() {
+                let b = [95., 304., 210., 37.];
+                self.hit(b, Action::DisableWeather);
+                self.c.rect(b, 11., p.fade);
+                self.center(b, "Turn off weather", 12., p.ink);
+            }
+        }
+        self.center(
+            [10., 369., 380., 23.],
+            "Search sends the city name to Open-Meteo.",
+            11.,
+            p.secondary,
+        );
+        self.center(
+            [10., 391., 380., 23.],
+            "Choosing a city shares coordinates every 30 min.",
+            11.,
+            p.secondary,
+        );
+    }
     pub(super) fn weather(&mut self) {
         let s = self.s;
         let p = self.p;
         let Some(f) = &s.forecast else {
-            self.sky([164., 64., 72., 72.], None);
+            self.sky([163., 52., 74., 74.], Some(2));
             let status = if s.prefs.weather.is_none() {
-                "Weather is off"
+                "Weather"
             } else if s.weather_rx.is_some() {
-                "Loading forecast…"
+                "Updating forecast…"
             } else {
                 "Forecast unavailable"
             };
-            self.center([20., 142., 360., 38.], status, 17., p.ink);
-            if s.prefs.weather.is_none() {
-                self.center(
-                    [18., 190., 364., 32.],
-                    "Set coordinates in settings.json",
-                    11.,
-                    p.secondary,
-                );
-                self.center(
-                    [18., 216., 364., 32.],
-                    "to enable Open-Meteo forecasts",
-                    11.,
-                    p.secondary,
-                );
-            } else {
-                self.button([176., 204., 48., 48.], Action::WeatherRefresh, "\u{E72C}")
+            self.center([18., 137., 364., 38.], status, 20., p.ink);
+            self.center(
+                [15., 177., 370., 27.],
+                s.prefs
+                    .city
+                    .as_deref()
+                    .unwrap_or("Hourly conditions and a five-day outlook"),
+                13.,
+                p.secondary,
+            );
+            let b = [111., 229., 178., 41.];
+            self.hit(b, Action::Open(Panel::City));
+            self.c.rect(b, 14., p.accent);
+            self.glyph([120., 229., 40., 41.], "\u{E707}", 15., p.contrast);
+            self.center(
+                [150., 229., 126., 41.],
+                if s.prefs.city.is_some() {
+                    "Change city"
+                } else {
+                    "Choose a city"
+                },
+                13.,
+                p.contrast,
+            );
+            if s.prefs.weather.is_some() && s.weather_rx.is_none() {
+                self.button([180., 283., 40., 40.], Action::WeatherRefresh, "\u{E72C}")
             }
+            self.center(
+                [18., 326., 364., 32.],
+                "Forecasts by Open-Meteo",
+                11.,
+                p.secondary,
+            );
             return;
         };
-        self.sky([20., 22., 58., 58.], Some(f.code));
+        if f.day || f.code > 1 {
+            self.sky([20., 22., 58., 58.], Some(f.code));
+        } else {
+            self.glyph([20., 22., 58., 58.], "\u{E708}", 36., p.ink);
+        }
+        self.button([354., 22., 32., 40.], Action::Open(Panel::City), "\u{E70F}");
         self.text([84., 18., 136., 68.], &format!("{}°", f.temp), 35., p.ink);
         self.center(
-            [224., 23., 156., 28.],
+            [207., 23., 149., 28.],
             s.prefs.city.as_deref().unwrap_or("Weather"),
             14.,
             p.ink,
@@ -653,7 +904,7 @@ impl Ui<'_, '_> {
             95.. => "Storms",
             _ => "Rain",
         };
-        self.center([224., 47., 156., 24.], condition, 11., p.secondary);
+        self.center([207., 47., 149., 24.], condition, 11., p.secondary);
         self.text(
             [16., 88., 370., 26.],
             &format!(
@@ -663,7 +914,7 @@ impl Ui<'_, '_> {
             11.,
             p.secondary,
         );
-        self.c.rect([18., 124., 364., 92.], 16., p.fade);
+        self.c.rect([18., 124., 364., 92.], 12., p.fade);
         for (i, (time, temp, rain, code)) in f.hours.iter().enumerate() {
             let x = 18. + i as f32 * 52.;
             self.center([x, 129., 52., 20.], time, 10., p.secondary);
@@ -698,8 +949,17 @@ impl Ui<'_, '_> {
             );
             self.center([340., y, 44., 24.], &format!("{hi}°"), 11., p.ink)
         }
-        self.center([30., 350., 340., 18.], "Open-Meteo", 9., p.secondary);
-        self.hit([16., 12., 366., 68.], Action::WeatherRefresh);
+        self.center(
+            [30., 350., 340., 18.],
+            if s.weather_rx.is_some() {
+                "Updating…"
+            } else {
+                "Open-Meteo  ·  Click temperature to refresh"
+            },
+            10.,
+            p.secondary,
+        );
+        self.hit([16., 12., 330., 68.], Action::WeatherRefresh);
     }
     pub(super) fn dashboard(&mut self) {
         let p = self.p;
@@ -774,33 +1034,151 @@ impl Ui<'_, '_> {
             }
         }
     }
-    pub(super) fn options(&mut self) {
-        let prefs = &self.s.prefs;
+    pub(super) fn guide(&mut self) {
+        let s = self.s;
         let p = self.p;
-        let choices = [
-            ("\u{E770}", prefs.theme == Theme::System, "System"),
-            ("\u{E708}", prefs.theme == Theme::Dark, "Dark"),
-            ("\u{E706}", prefs.theme == Theme::Light, "Light"),
-            ("\u{E74A}", prefs.top, "Top edge"),
-            ("\u{E7F4}", prefs.primary_only, "Primary"),
-            ("\u{E950}", prefs.memory, "Memory"),
-            ("\u{E768}", prefs.motion, "Motion"),
-            ("\u{EEA1}", prefs.cpu, "CPU"),
-            ("\u{EDA2}", prefs.disk, "Storage"),
-            ("\u{E7C4}", prefs.desktop_only, "Desktop"),
-            ("\u{E713}", false, "Windows"),
-            ("\u{E711}", false, "Quit"),
+        self.strong([20., 12., 278., 38.], "Get started", 19., p.ink);
+        self.button(
+            [375., 15., 36., 36.],
+            Action::Open(Panel::Options),
+            "\u{E713}",
+        );
+        self.text(
+            [20., 47., 390., 26.],
+            "Choose a row to try it. Press Esc to return to the bar.",
+            12.,
+            p.secondary,
+        );
+        let items = [
+            (
+                "\u{E721}",
+                "Find an app",
+                "Try “timer 15”, “show cpu” or “2+3*4”.",
+                Panel::Apps,
+            ),
+            (
+                "\u{E718}",
+                "Arrange the dock",
+                "Right-click an app to pin it. Drag pins to reorder.",
+                Panel::Apps,
+            ),
+            (
+                "\u{E77F}",
+                "Save a copy",
+                "Save manually or enable history until you quit.",
+                Panel::Clipboard,
+            ),
+            (
+                "\u{E8B7}",
+                "Switch workspaces",
+                "Keep separate pins, layouts and focus times.",
+                Panel::Profiles,
+            ),
+            (
+                "\u{E7C4}",
+                "Arrange windows",
+                "Select a window or snap it left or right.",
+                Panel::Windows,
+            ),
+            (
+                "\u{E916}",
+                "Plan your day",
+                "Add “13:00 Lunch” or start a focus timer.",
+                Panel::Home,
+            ),
         ];
-        for (i, (g, on, label)) in choices.into_iter().enumerate() {
-            let x = 14. + 80. * (i % 4) as f32;
-            let y = 14. + 65. * (i / 4) as f32;
-            let b = [x, y, 76., 60.];
-            let cmd = match i {
-                10 => Action::Setting(13),
-                11 => Action::Quit,
-                _ => Action::Toggle(i as u8),
+        for (i, (icon, title, note, panel)) in items.into_iter().enumerate() {
+            let y = 83. + 58. * i as f32;
+            let b = [16., y, 398., 53.];
+            let hot = self.hit(b, Action::Open(panel));
+            self.c.rect(b, 13., if hot { p.hot } else { p.fade });
+            self.glyph([20., y, 42., 53.], icon, 17., p.accent);
+            self.strong([65., y + 4., 318., 23.], title, 13., p.ink);
+            self.text([65., y + 25., 317., 23.], note, 11., p.secondary);
+            self.glyph([382., y, 28., 53.], "\u{E76C}", 11., p.secondary)
+        }
+        self.strong(
+            [20., 436., 383., 30.],
+            "Open the launcher from anywhere",
+            13.,
+            p.ink,
+        );
+        for (i, label) in ["Off", "Alt + Space", "Ctrl + Alt + V"].iter().enumerate() {
+            let b = [16. + 134. * i as f32, 471., 129., 35.];
+            let on = i == s.prefs.shortcut;
+            let hot = self.hit(b, Action::Shortcut(i));
+            self.c.rect(
+                b,
+                12.,
+                if on {
+                    p.accent
+                } else if hot {
+                    p.hot
+                } else {
+                    p.fade
+                },
+            );
+            self.center(b, label, 12., if on { p.contrast } else { p.ink });
+        }
+        self.center(
+            [17., 510., 396., 30.],
+            if s.notice.is_empty() {
+                "Optional shortcut for all workspaces"
+            } else {
+                &s.notice
+            },
+            11.,
+            p.secondary,
+        );
+    }
+    pub(super) fn options(&mut self) {
+        let s = self.s;
+        let p = self.p;
+        let prefs = &s.prefs;
+        self.strong([19., 12., 258., 36.], "Customize", 18., p.ink);
+        let help = [282., 13., 100., 32.];
+        let hot = self.hit(help, Action::Open(Panel::Guide));
+        self.c.rect(help, 11., if hot { p.hot } else { p.fade });
+        self.glyph([283., 13., 32., 32.], "\u{E897}", 14., p.ink);
+        self.center([315., 13., 62., 32.], "Help", 12., p.ink);
+        self.text(
+            [19., 43., 350., 22.],
+            if s.can_save {
+                "Adjust this workspace. Changes save automatically."
+            } else {
+                "Preview settings for this session."
+            },
+            11.,
+            p.secondary,
+        );
+        let choices = [
+            ("\u{E770}", prefs.theme == Theme::System, "System", 0),
+            ("\u{E708}", prefs.theme == Theme::Dark, "Dark", 1),
+            ("\u{E706}", prefs.theme == Theme::Light, "Light", 2),
+            ("\u{E768}", prefs.motion, "Motion", 6),
+            ("\u{EEA1}", prefs.cpu, "CPU", 7),
+            ("\u{E950}", prefs.memory, "Memory", 5),
+            ("\u{EDA2}", prefs.disk, "Storage", 8),
+            ("\u{E74A}", prefs.top, "Top edge", 3),
+            ("\u{E7F4}", prefs.primary_only, "Primary only", 4),
+            ("\u{E7C4}", prefs.desktop_only, "This desktop", 9),
+            ("\u{E8B7}", prefs.profiles, "Profiles", 16),
+            ("\u{E774}", prefs.network, "Network", 13),
+            ("\u{E823}", prefs.active_time, "Active time", 14),
+            ("\u{E770}", prefs.desktop, "Show desktop", 15),
+            ("\u{E713}", false, "Windows", 11),
+            ("\u{E711}", false, "Quit", 12),
+        ];
+        for (i, (glyph, on, label, idx)) in choices.into_iter().enumerate() {
+            let x = 16. + 93. * (i % 4) as f32;
+            let y = 76. + 68. * (i / 4) as f32;
+            let b = [x, y, 87., 62.];
+            let action = match idx {
+                11 => Action::Setting(13),
+                12 => Action::Quit,
+                _ => Action::Toggle(idx),
             };
-            let hot = self.hit(b, cmd);
+            let hot = self.hit(b, action);
             self.c.rect(
                 b,
                 14.,
@@ -813,8 +1191,44 @@ impl Ui<'_, '_> {
                 },
             );
             let ink = if on { p.contrast } else { p.ink };
-            self.glyph([x, y + 3., 76., 32.], g, 16., ink);
-            self.center([x, y + 33., 76., 21.], label, 10., ink)
+            self.glyph([x, y + 5., 87., 31.], glyph, 17., ink);
+            self.center([x, y + 31., 87., 26.], label, 10.5, ink)
+        }
+        for (i, (panel, glyph, label, note)) in [
+            (
+                Panel::Clipboard,
+                "\u{E77F}",
+                "Clipboard",
+                if s.watching {
+                    "History on"
+                } else {
+                    "History off"
+                },
+            ),
+            (
+                Panel::Weather,
+                "\u{E753}",
+                "Weather",
+                s.prefs.city.as_deref().unwrap_or("Choose a city"),
+            ),
+            (
+                Panel::Profiles,
+                "\u{E8B7}",
+                "Workspaces",
+                profiles::NAMES[s.profiles.current],
+            ),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let y = 356. + i as f32 * 48.;
+            let b = [16., y, 368., 43.];
+            let hot = self.hit(b, Action::Open(*panel));
+            self.c.rect(b, 12., if hot { p.hot } else { p.fade });
+            self.glyph([18., y, 42., 43.], glyph, 16., p.ink);
+            self.strong([62., y, 125., 43.], label, 12., p.ink);
+            self.center([193., y, 155., 43.], note, 11., p.secondary);
+            self.glyph([347., y, 31., 43.], "\u{E76C}", 12., p.secondary);
         }
     }
     pub(super) fn pin_menu(&mut self) {

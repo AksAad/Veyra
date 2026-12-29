@@ -32,10 +32,29 @@ impl Engine {
                 face: null_mut(),
                 icons: null_mut(),
             };
-            if GdipCreateFontFamilyFromName(w!("Times New Roman"), null_mut(), &mut e.face) != 0
-                && GdipCreateFontFamilyFromName(w!("Georgia"), null_mut(), &mut e.face) != 0
-            {
-                return Err("No system serif font available");
+            let families = [
+                w!("Futura"),
+                w!("Futura PT"),
+                w!("Futura Std"),
+                w!("Futura Now Text"),
+                w!("Futura BT"),
+                w!("Futura Md BT"),
+                w!("Futura Book"),
+                w!("Century Gothic"),
+                w!("Tw Cen MT"),
+                w!("Segoe UI"),
+            ];
+            for name in families {
+                let mut candidate = null_mut();
+                if GdipCreateFontFamilyFromName(name, null_mut(), &mut candidate) == 0
+                    && !candidate.is_null()
+                {
+                    e.face = candidate;
+                    break;
+                }
+            }
+            if e.face.is_null() {
+                return Err("No usable Windows font");
             }
             if GdipCreateFontFamilyFromName(w!("Segoe Fluent Icons"), null_mut(), &mut e.icons) != 0
                 && GdipCreateFontFamilyFromName(w!("Segoe MDL2 Assets"), null_mut(), &mut e.icons)
@@ -130,7 +149,7 @@ impl<'a> Surface<'a> {
             GdipSetPageUnit(s.g, UnitPixel);
             GdipScaleWorldTransform(s.g, scale, scale, MatrixOrderPrepend);
             GdipSetSmoothingMode(s.g, SmoothingModeAntiAlias);
-            GdipSetTextRenderingHint(s.g, TextRenderingHintAntiAliasGridFit);
+            GdipSetTextRenderingHint(s.g, TextRenderingHintAntiAlias);
             GdipSetInterpolationMode(s.g, InterpolationModeHighQualityBicubic);
             Result::Ok(s)
         }
@@ -173,6 +192,15 @@ impl<'a> Surface<'a> {
         unsafe {
             GdipFlush(self.g, FlushIntentionSync);
             GdipSaveImageToFile(self.image.cast(), path.as_ptr(), &png, std::ptr::null()) == 0
+        }
+    }
+    pub fn glass_fill(&self, b: [f32; 4], r: f32, from: u32, to: u32) {
+        unsafe {
+            GdipSetCompositingMode(self.g, CompositingModeSourceCopy);
+        }
+        self.gradient(b, r, from, to);
+        unsafe {
+            GdipSetCompositingMode(self.g, CompositingModeSourceOver);
         }
     }
     pub fn rect(&self, [x, y, w, h]: [f32; 4], radius: f32, color: u32) {
@@ -273,7 +301,7 @@ impl<'a> Surface<'a> {
             let mut brush = null_mut();
             let mut format = null_mut();
             let size = if face == self.engine.face {
-                size + if size <= 13. { 2. } else { 1. }
+                size + if size <= 13. { 0.7 } else { 0. }
             } else {
                 size
             };
@@ -288,6 +316,7 @@ impl<'a> Surface<'a> {
                 UnitPixel,
                 &mut font,
             ) != 0
+                && GdipCreateFont(face, size, FontStyleRegular, UnitPixel, &mut font) != 0
             {
                 return;
             }

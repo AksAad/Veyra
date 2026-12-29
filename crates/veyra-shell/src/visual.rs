@@ -14,6 +14,7 @@ fn capture() {
         };
         assert_ne!(RegisterClassW(&class), 0);
     }
+    let _queue = os::glass::start();
     let engine = Engine::start().unwrap();
     let mut state = State::new(true);
     state.volume = os::volume(None);
@@ -38,13 +39,20 @@ fn capture() {
         ("apps", Theme::Dark, 1., Panel::Apps),
         ("day", Theme::Light, 1., Panel::Home),
         ("controls", Theme::Dark, 1., Panel::Quick),
+        ("clipboard", Theme::Dark, 1., Panel::Clipboard),
+        ("guide", Theme::Light, 1., Panel::Guide),
         ("options", Theme::Light, 1., Panel::Options),
+        ("city", Theme::Dark, 1., Panel::City),
         ("weather", Theme::Light, 1., Panel::Weather),
         ("profile", Theme::Dark, 1., Panel::Profiles),
         ("system", Theme::Dark, 1., Panel::System),
+        ("islands", Theme::Dark, 1., Panel::Closed),
         ("hover", Theme::Dark, 1.25, Panel::Closed),
         ("bar", Theme::Dark, 1.25, Panel::Closed),
     ] {
+        state.prefs.network = name == "islands";
+        state.prefs.active_time = name == "islands";
+        state.prefs.desktop = name == "islands";
         screen.scale = scale;
         state.prefs.theme = theme;
         let mut bar = Bar::create(&engine, screen).unwrap();
@@ -114,6 +122,7 @@ fn capture() {
         }
         bar.render(&state).unwrap();
         assert!(!bar.hidden);
+        println!("DWM glass {}", bar.glass.is_some());
         assert_eq!(bar.targets.len() - bar.panel_count, original.len());
         for (([x, _, _, _], a), (old, action)) in
             bar.targets[bar.panel_count..].iter().zip(original)

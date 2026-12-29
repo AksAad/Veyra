@@ -49,7 +49,7 @@ impl Widget for Module {
             ),
             Self::Date => ("\u{E787}", s.stats.date.clone()),
             Self::Clock => ("\u{E823}", s.stats.time.clone()),
-            Self::Battery => ("\u{E850}", format!("{}%", s.stats.battery?)),
+            Self::Battery => (s.stats.battery_icon(), format!("{}%", s.stats.battery?)),
             Self::Profile => (
                 "\u{E8B7}",
                 ["Personal", "Coding", "Work", "Study", "Gaming"]

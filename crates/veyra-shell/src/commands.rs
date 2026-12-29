@@ -47,8 +47,12 @@ pub(super) fn resolve(query: &str) -> Option<(String, Action)> {
     for (name, panel) in [
         ("show cpu", Panel::System),
         ("windows", Panel::Windows),
+        ("help", Panel::Guide),
         ("quick settings", Panel::Quick),
         ("weather", Panel::Weather),
+        ("clipboard", Panel::Clipboard),
+        ("stash", Panel::Clipboard),
+        ("customize", Panel::Options),
         ("workspaces", Panel::Profiles),
         ("home", Panel::Home),
     ] {

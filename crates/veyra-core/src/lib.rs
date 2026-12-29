@@ -42,14 +42,20 @@ pub struct Settings {
     pub memory: bool,
     pub motion: bool,
     pub focus_minutes: u32,
+    pub history_limit: usize,
+    pub shortcut: usize,
     pub accent: Option<String>,
     pub unpinned: Vec<PathBuf>,
     pub pins: Vec<PathBuf>,
     pub pin_order: Vec<PathBuf>,
     pub city: Option<String>,
     pub desktop_only: bool,
+    pub profiles: bool,
     pub cpu: bool,
     pub disk: bool,
+    pub network: bool,
+    pub active_time: bool,
+    pub desktop: bool,
     pub weather: Option<[i32; 2]>,
 }
 impl Default for Settings {
@@ -61,6 +67,8 @@ impl Default for Settings {
             memory: true,
             motion: true,
             focus_minutes: 25,
+            history_limit: 24,
+            shortcut: 0,
             accent: None,
             unpinned: vec![],
             pins: vec![],
@@ -70,6 +78,10 @@ impl Default for Settings {
             desktop_only: true,
             cpu: true,
             disk: true,
+            profiles: true,
+            network: false,
+            active_time: false,
+            desktop: false,
         }
     }
 }
@@ -91,7 +103,9 @@ impl Settings {
             return Err(io::ErrorKind::InvalidData.into());
         }
         let v: Self = serde_json::from_reader(file)?;
-        if v.unpinned.len() > 5
+        if v.shortcut > 2
+            || ![12, 24, 48].contains(&v.history_limit)
+            || v.unpinned.len() > 5
             || v.pins.len() > 12
             || v.pin_order.len() > 20
             || v.weather.is_some_and(|[a, b]| {
@@ -118,6 +132,9 @@ pub struct Layout {
     pub memory: bool,
     pub cpu: bool,
     pub disk: bool,
+    pub network: bool,
+    pub active_time: bool,
+    pub desktop: bool,
     pub tasks: bool,
     pub settings: bool,
     pub width: i32,
@@ -145,9 +162,15 @@ impl Layout {
         let cpu = add(p.cpu, 142);
         let memory = add(p.memory, 140);
         let disk = add(p.disk, 136);
-        let tasks = add(true, 200);
+        let desktop = add(p.desktop, 48);
+        let network = add(p.network, 176);
+        let active_time = add(p.active_time, 120);
+        let tasks = add(p.profiles, 132);
         Self {
             slots,
+            network,
+            active_time,
+            desktop,
             wide,
             memory,
             cpu,
@@ -246,19 +269,12 @@ impl Day {
 pub struct Journal {
     pub tasks: Vec<String>,
     pub events: Vec<(Day, String)>,
-    pub clips: Vec<String>,
+    #[serde(deserialize_with = "read_clips", serialize_with = "save_clips")]
+    pub clips: Vec<Clip>,
     pub recent: Vec<PathBuf>,
     pub sessions: u32,
 }
 impl Journal {
-    pub fn capture(&mut self, v: String) {
-        if v.trim().is_empty() || v.len() > 8192 {
-            return;
-        }
-        self.clips.retain(|s| *s != v);
-        self.clips.insert(0, v);
-        self.clips.truncate(24);
-    }
     pub fn record(&mut self, path: PathBuf) {
         self.recent.retain(|p| *p != path);
         self.recent.insert(0, path);
@@ -345,6 +361,128 @@ impl Spring {
         }
     }
 }
+/// Strings written by Preview 2 are upgraded on read. Only explicit pins
+/// and manual captures survive a restart. Image payloads stay in memory.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SavedClip {
+    Legacy(String),
+    Current(Clip),
+}
+fn read_clips<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Clip>, D::Error> {
+    Ok(Vec::<SavedClip>::deserialize(d)?
+        .into_iter()
+        .map(|saved| match saved {
+            SavedClip::Legacy(text) => Clip::new(text, true),
+            SavedClip::Current(c) => c,
+        })
+        .collect())
+}
+fn save_clips<S: serde::Serializer>(items: &[Clip], s: S) -> Result<S::Ok, S::Error> {
+    s.collect_seq(
+        items
+            .iter()
+            .filter(|c| c.image.is_empty() && (c.saved || c.pinned)),
+    )
+}
+#[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
+pub struct Clip {
+    pub text: String,
+    pub pinned: bool,
+    pub saved: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<String>,
+    #[serde(skip)]
+    pub image: Vec<u8>,
+    #[serde(skip)]
+    pub png: bool,
+}
+impl Clip {
+    pub fn new(text: String, saved: bool) -> Self {
+        Self {
+            text,
+            saved,
+            ..Default::default()
+        }
+    }
+    pub fn kind(&self) -> usize {
+        if !self.image.is_empty() {
+            4
+        } else if !self.files.is_empty() {
+            3
+        } else if self.text.starts_with("https://") || self.text.starts_with("http://") {
+            2
+        } else {
+            1
+        }
+    }
+    pub fn matches(&self, kind: usize, query: &str) -> bool {
+        (kind == 0 || kind == self.kind())
+            && (query.is_empty()
+                || self.text.to_lowercase().contains(query)
+                || self.files.iter().any(|f| f.to_lowercase().contains(query)))
+    }
+    fn bytes(&self) -> usize {
+        self.text.len() + self.files.iter().map(String::len).sum::<usize>()
+    }
+}
+impl Journal {
+    pub fn capture(&mut self, mut clip: Clip, limit: usize) -> bool {
+        if clip.text.trim().is_empty() || clip.bytes() > 8192 || clip.image.len() > 8 * 1024 * 1024
+        {
+            return false;
+        }
+        if let Some(i) = self
+            .clips
+            .iter()
+            .position(|c| c.text == clip.text && c.files == clip.files && c.image == clip.image)
+        {
+            let old = self.clips.remove(i);
+            clip.pinned = old.pinned;
+            clip.saved |= old.saved;
+        }
+        self.clips.insert(0, clip);
+        self.trim(limit);
+        true
+    }
+    pub fn trim(&mut self, limit: usize) {
+        self.clips.sort_by_key(|c| !c.pinned);
+        let mut image_bytes = 0;
+        let mut free = limit;
+        self.clips.retain(|c| {
+            if c.pinned {
+                return true;
+            }
+            if free == 0 || image_bytes + c.image.len() > 24 * 1024 * 1024 {
+                return false;
+            }
+            image_bytes += c.image.len();
+            free -= 1;
+            true
+        });
+    }
+}
+#[cfg(test)]
+mod clip_tests {
+    use super::*;
+    #[test]
+    fn old_data_and_ephemeral_items() {
+        let mut j: Journal = serde_json::from_str(r#"{"clips":["keep"]}"#).unwrap();
+        j.clips[0].pinned = true;
+        for text in ["test", "https://example.org", "test"] {
+            assert!(j.capture(Clip::new(text.into(), false), 2))
+        }
+        assert_eq!(j.clips.len(), 3);
+        assert_eq!(j.clips[0].text, "keep");
+        assert!(j.clips[2].matches(2, "example"));
+        let stored = serde_json::to_vec(&j).unwrap();
+        let restored: Journal = serde_json::from_slice(&stored).unwrap();
+        assert_eq!(restored.clips.len(), 1);
+        assert!(restored.clips[0].pinned);
+        j.trim(0);
+        assert_eq!(j.clips.len(), 1);
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -393,8 +531,8 @@ mod tests {
         let mut j = Journal::default();
         assert!(j.add_event(day, "9:30 Meet"));
         assert!(!j.add_event(day, "25:00 no"));
-        j.capture("a".into());
-        j.capture("a".into());
+        j.capture(Clip::new("a".into(), true), 24);
+        j.capture(Clip::new("a".into(), true), 24);
         assert_eq!(j.clips.len(), 1);
     }
     #[test]

@@ -2,6 +2,7 @@
 mod commands;
 mod dock;
 mod profiles;
+mod stash;
 mod view;
 #[cfg(test)]
 mod visual;
@@ -36,7 +37,7 @@ const QUICK: [(&str, &str, &str); 14] = [
     ("\u{E7F4}", "Mixer", "ms-settings:apps-volume"),
     ("\u{EA8F}", "Do not disturb", "ms-settings:quiethours"),
     ("\u{E722}", "Screenshot", "ms-screenclip:"),
-    ("\u{E790}", "Colors", "ms-settings:colors"),
+    ("\u{E790}", "Personalization", "ms-settings:personalization"),
     ("\u{E708}", "Night light", "ms-settings:nightlight"),
     ("\u{E7F4}", "Cast", "ms-settings:display"),
     ("\u{E776}", "Accessibility", "ms-settings:easeofaccess"),
@@ -49,8 +50,11 @@ enum Panel {
     Closed,
     Home,
     Quick,
+    Clipboard,
     Apps,
     Weather,
+    City,
+    Guide,
     System,
     Options,
     Windows,
@@ -64,9 +68,12 @@ impl Panel {
             Self::Home => [456., 796.],
             Self::Quick => [384., 460.],
             Self::Apps => [640., 604.],
+            Self::Guide => [430., 554.],
+            Self::City => [400., 430.],
             Self::Weather => [400., 376.],
             Self::System => [400., 350.],
-            Self::Options => [344., 220.],
+            Self::Options => [400., 518.],
+            Self::Clipboard => [456., 498.],
             Self::Windows => [400., 404.],
             Self::PinMenu => [184., 64.],
             Self::Profiles => [320., 282.],
@@ -80,6 +87,7 @@ enum Input {
     Task,
     Event,
     Filter,
+    Town,
     Timer,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -105,6 +113,11 @@ enum Action {
     Delete(u8, usize),
     Copy(usize),
     Stash,
+    Watch,
+    Limit,
+    Kind(usize),
+    PinClip(usize),
+    Clear,
     Media(os::Transport),
     Volume,
     Brightness,
@@ -114,6 +127,11 @@ enum Action {
     Profile(usize),
     Snap(usize, u8),
     WeatherRefresh,
+    ShowDesktop,
+    FindTown,
+    Shortcut(usize),
+    ChooseTown(usize),
+    DisableWeather,
 }
 struct App {
     id: String,
@@ -174,6 +192,10 @@ fn journal() -> std::io::Result<Journal> {
     Ok(serde_json::from_slice(&os::protect(&bytes, false)?)?)
 }
 struct State {
+    watching: bool,
+    sequence: u32,
+    kind: usize,
+    confirm_clear: bool,
     prefs: Settings,
     safe: bool,
     can_save: bool,
@@ -191,6 +213,8 @@ struct State {
     offset: usize,
     found: usize,
     metrics: os::Metrics,
+    active_time: std::time::Duration,
+    last_activity: Instant,
     volume: Option<u32>,
     brightness: Option<u32>,
     light_rx: Option<std::sync::mpsc::Receiver<Option<u32>>>,
@@ -205,6 +229,10 @@ struct State {
     context: Option<PathBuf>,
     notice: String,
     forecast: Option<os::Forecast>,
+    towns: Vec<os::Town>,
+    town_rx: Option<std::sync::mpsc::Receiver<Option<Vec<os::Town>>>>,
+    updated: Option<Instant>,
+    town_status: String,
     weather_rx: Option<std::sync::mpsc::Receiver<Option<os::Forecast>>>,
     media_rx: Option<std::sync::mpsc::Receiver<Option<os::Track>>>,
     track: Option<os::Track>,
@@ -248,6 +276,10 @@ impl State {
             os::alert("Could not unlock local data. The saved journal will be left unchanged.")
         }
         let mut s = Self {
+            watching: false,
+            sequence: 0,
+            kind: 0,
+            confirm_clear: false,
             prefs,
             safe,
             can_save,
@@ -265,6 +297,8 @@ impl State {
             offset: 0,
             found: 0,
             metrics: os::Metrics::default(),
+            active_time: std::time::Duration::ZERO,
+            last_activity: Instant::now(),
             volume: None,
             brightness: None,
             light_rx: None,
@@ -280,12 +314,17 @@ impl State {
             notice: String::new(),
             forecast: None,
             weather_rx: None,
+            towns: vec![],
+            town_rx: None,
+            updated: None,
+            town_status: String::new(),
             track: None,
             media_rx: None,
             window_page: 0,
             scroll: 0,
             profiles: profiles::Profiles::load(safe),
         };
+        s.volume = os::volume(None);
         s.metrics.sample();
         s.pins = s.make_pins();
         s
@@ -387,6 +426,7 @@ impl State {
         {
             let (tx, rx) = std::sync::mpsc::channel();
             self.weather_rx = Some(rx);
+            self.updated = Some(Instant::now());
             std::thread::spawn(move || {
                 let _ = tx.send(os::forecast(coords));
             });
@@ -411,10 +451,26 @@ impl State {
         });
     }
     fn pending(&self) -> bool {
-        self.media_rx.is_some() || self.weather_rx.is_some() || self.light_rx.is_some()
+        self.town_rx.is_some()
+            || self.media_rx.is_some()
+            || self.weather_rx.is_some()
+            || self.light_rx.is_some()
     }
     fn receive(&mut self) -> bool {
         let mut changed = false;
+        if let Some(rx) = &self.town_rx
+            && let Ok(results) = rx.try_recv()
+        {
+            self.town_status = match &results {
+                None => "Search unavailable. Try again.",
+                Some(items) if items.is_empty() => "No matching cities",
+                _ => "Select a location",
+            }
+            .into();
+            self.towns = results.unwrap_or_default();
+            self.town_rx = None;
+            changed = true;
+        }
         if let Some(rx) = &self.light_rx
             && let Ok(v) = rx.try_recv()
         {
@@ -445,6 +501,12 @@ impl State {
             self.day = day
         }
         self.today = day;
+        let now = Instant::now();
+        let elapsed = now.saturating_duration_since(self.last_activity);
+        self.last_activity = now;
+        if !self.safe && self.prefs.active_time && elapsed.as_secs() < 10 && os::recent_input() {
+            self.active_time += elapsed
+        }
         self.metrics.sample();
         if !self.safe {
             let mut list = os::windows();
@@ -554,6 +616,7 @@ impl State {
 struct Bar<'a> {
     hwnd: HWND,
     screen: os::Screen,
+    glass: Option<os::glass::Glass>,
     engine: &'a Engine,
     surface: Option<Surface<'a>>,
     backdrop: Option<(Layout, Panel, [u32; 3], [f32; 5])>,
@@ -600,6 +663,7 @@ impl<'a> Bar<'a> {
         }
         Ok(Self {
             hwnd,
+            glass: os::glass::Glass::new(),
             engine,
             screen,
             surface: None,
@@ -688,6 +752,9 @@ fn bars<'a>(engine: &'a Engine, s: &State) -> Result<Vec<Bar<'a>>, &'static str>
     let first = v.first().ok_or("No screen available")?;
     unsafe {
         SetTimer(first.hwnd, 1, 3000, None);
+        if s.watching {
+            windows_sys::Win32::System::DataExchange::AddClipboardFormatListener(first.hwnd);
+        }
         if s.pending() {
             SetTimer(first.hwnd, 4, 160, None);
         }
@@ -698,16 +765,64 @@ fn bars<'a>(engine: &'a Engine, s: &State) -> Result<Vec<Bar<'a>>, &'static str>
     Ok(v)
 }
 
+fn shortcut_spec(index: usize) -> Option<(u32, u32)> {
+    match index {
+        1 => Some((MOD_ALT | MOD_NOREPEAT, VK_SPACE as u32)),
+        2 => Some((MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, b'V' as u32)),
+        _ => None,
+    }
+}
+struct LauncherShortcut(usize);
+impl LauncherShortcut {
+    fn change(&mut self, index: usize) -> bool {
+        if self.0 == index {
+            return true;
+        }
+        unsafe {
+            if index != 0 {
+                let Some((mods, key)) = shortcut_spec(index) else {
+                    return false;
+                };
+                if RegisterHotKey(null_mut(), index as i32, mods, key) == 0 {
+                    return false;
+                }
+            }
+            if self.0 != 0 {
+                UnregisterHotKey(null_mut(), self.0 as i32);
+            }
+        }
+        self.0 = index;
+        true
+    }
+}
+impl Drop for LauncherShortcut {
+    fn drop(&mut self) {
+        self.change(0);
+    }
+}
+
 fn run(safe: bool) -> Result<(), &'static str> {
     let start = Instant::now();
     let engine = Engine::start()?;
+    let _queue = os::glass::start();
     let mut state = State::new(safe);
+    state.fetch();
     let bridge = if safe {
         None
     } else {
         os::bridge::Publisher::create()
     };
+    let mut shortcut = LauncherShortcut(0);
+    if !shortcut.change(state.prefs.shortcut) {
+        state.prefs.shortcut = 0;
+        os::alert("Launcher shortcut already in use. Choose another in Customize → Help.")
+    }
     let mut views = bars(&engine, &state)?;
+    os::log(if views.iter().all(|v| v.glass.is_some()) {
+        "DWM backdrop ready"
+    } else {
+        "using fallback surface"
+    });
     os::log(&format!("first frame {} ms", start.elapsed().as_millis()));
     let (tx, rx) = std::sync::mpsc::channel();
     if !safe {
@@ -756,6 +871,14 @@ fn run(safe: bool) -> Result<(), &'static str> {
             DispatchMessageW(&msg);
         }
         let clock = views[0].hwnd;
+        let h = if m == WM_HOTKEY && shortcut.0 != 0 && w == shortcut.0 {
+            views
+                .iter()
+                .find(|b| b.screen.primary)
+                .map_or(clock, |b| b.hwnd)
+        } else {
+            h
+        };
         let Some(b) = views.iter_mut().find(|v| v.hwnd == h) else {
             continue;
         };
@@ -763,6 +886,21 @@ fn run(safe: bool) -> Result<(), &'static str> {
         let mut all = false;
         let mut keyboard = false;
         match m {
+            WM_HOTKEY if shortcut.0 != 0 && w == shortcut.0 => {
+                if b.hidden {
+                    continue;
+                }
+                unsafe {
+                    SetForegroundWindow(b.hwnd);
+                }
+                keyboard = true;
+                b.selected = b
+                    .targets
+                    .iter()
+                    .rposition(|(_, a)| *a == Action::Open(Panel::Apps))
+                    .unwrap_or(0);
+                action = Some(Action::Open(Panel::Apps));
+            }
             REFLOW => {
                 state.system = os::preferences();
                 views = bars(&engine, &state)?;
@@ -775,6 +913,12 @@ fn run(safe: bool) -> Result<(), &'static str> {
                 b.panel(Panel::Closed);
                 b.drag = None;
                 state.input = Input::None;
+            }
+            WM_CLIPBOARDUPDATE => {
+                if !state.capture(true) {
+                    continue;
+                }
+                all = true;
             }
             WM_TIMER if w == 1 => {
                 if let Ok(list) = rx.try_recv() {
@@ -790,13 +934,17 @@ fn run(safe: bool) -> Result<(), &'static str> {
                     continue;
                 }
                 state.refresh();
+                if state
+                    .updated
+                    .is_some_and(|at| at.elapsed().as_secs() >= 1800)
+                {
+                    state.fetch();
+                }
                 if views.iter().any(|v| v.panel == Panel::Home) {
                     state.transport(os::Transport::Read)
                 }
-                if views.iter().any(|v| v.panel == Panel::Quick) {
-                    state.volume = os::volume(None)
-                }
-                if state.media_rx.is_some() {
+                state.volume = os::volume(None);
+                if state.pending() {
                     unsafe {
                         SetTimer(clock, 4, 160, None);
                     }
@@ -911,9 +1059,20 @@ fn run(safe: bool) -> Result<(), &'static str> {
                 action = Some(Action::Page(if ((w >> 16) as i16) > 0 { -1 } else { 1 }));
             }
             WM_CHAR
-                if b.panel == Panel::Apps
+                if matches!(b.panel, Panel::Apps | Panel::Clipboard | Panel::City)
                     || (b.panel == Panel::Home && state.input != Input::None) =>
             {
+                if b.panel == Panel::City
+                    && (w == 8 || char::from_u32(w as u32).is_some_and(|c| !c.is_control()))
+                {
+                    state.input = Input::Town;
+                    state.town_rx = None;
+                    state.town_status.clear();
+                    state.towns.clear();
+                }
+                if b.panel == Panel::Clipboard {
+                    state.input = Input::Filter;
+                }
                 let input = if b.panel == Panel::Apps {
                     &mut state.query
                 } else {
@@ -947,6 +1106,10 @@ fn run(safe: bool) -> Result<(), &'static str> {
                 };
                 let n = count.max(1);
                 match w as u16 {
+                    VK_RETURN if b.panel == Panel::City && b.selected == 0 => {
+                        action = Some(Action::FindTown)
+                    }
+                    VK_F1 => action = Some(Action::Open(Panel::Guide)),
                     VK_ESCAPE => {
                         if state.input != Input::None {
                             state.input = Input::None;
@@ -955,7 +1118,18 @@ fn run(safe: bool) -> Result<(), &'static str> {
                             b.panel(Panel::Closed)
                         }
                     }
-                    VK_RETURN if b.panel == Panel::Home && state.input != Input::None => {
+                    VK_RETURN
+                        if matches!(b.panel, Panel::Clipboard | Panel::Home)
+                            && state.input == Input::Filter
+                            && !state.draft.is_empty()
+                            && b.selected == 0 =>
+                    {
+                        action = state.filtered().next().map(|(i, _)| Action::Copy(i));
+                    }
+                    VK_RETURN
+                        if b.panel == Panel::Home
+                            && !matches!(state.input, Input::None | Input::Filter) =>
+                    {
                         action = Some(Action::Submit)
                     }
                     VK_RETURN
@@ -1002,6 +1176,9 @@ fn run(safe: bool) -> Result<(), &'static str> {
             {
                 a = Action::Switch(i);
             }
+            if a != Action::Clear {
+                state.confirm_clear = false
+            }
             if a == Action::Submit {
                 if let Some(next) = state.submit() {
                     a = next
@@ -1029,11 +1206,29 @@ fn run(safe: bool) -> Result<(), &'static str> {
                                 state.volume = os::volume(None);
                                 state.light(b.screen.id as usize, None);
                             }
+                            Panel::Clipboard => {
+                                state.input = Input::Filter;
+                                state.kind = 0;
+                            }
                             Panel::Home => {
+                                state.kind = 0;
                                 state.day = state.today;
                                 state.transport(os::Transport::Read);
                             }
-                            Panel::Weather if state.forecast.is_none() => state.fetch(),
+                            Panel::City => {
+                                state.input = Input::Town;
+                                state.towns.clear();
+                                state.town_status.clear();
+                                state.town_rx = None;
+                            }
+                            Panel::Weather
+                                if state.forecast.is_none()
+                                    || state
+                                        .updated
+                                        .is_some_and(|at| at.elapsed().as_secs() > 1800) =>
+                            {
+                                state.fetch()
+                            }
                             Panel::Windows => state.window_page = 0,
                             _ => {}
                         }
@@ -1072,23 +1267,60 @@ fn run(safe: bool) -> Result<(), &'static str> {
                     all = true;
                 }
                 Action::Stash => {
-                    if let Some(value) = os::clipboard_text() {
-                        state.journal.capture(value);
-                        state.store();
-                        state.scroll = 0;
+                    state.notice = if state.capture(false) {
+                        "Saved to Stash"
                     } else {
-                        state.notice = "No eligible text".into()
+                        "Clipboard empty, private or unsupported"
+                    }
+                    .into();
+                    state.draft.clear();
+                    state.kind = 0;
+                    all = true;
+                }
+                Action::Watch => state.listen(clock),
+                Action::Kind(kind) => {
+                    state.kind = kind;
+                    state.scroll = 0;
+                }
+                Action::Limit => {
+                    state.prefs.history_limit = match state.prefs.history_limit {
+                        12 => 24,
+                        24 => 48,
+                        _ => 12,
+                    };
+                    state.save();
+                    state.notice = "Limit applies to future captures".into();
+                }
+                Action::PinClip(i) => {
+                    let full = state.journal.clips.iter().filter(|c| c.pinned).count() >= 16;
+                    if let Some(clip) = state.journal.clips.get_mut(i) {
+                        if !clip.pinned && full {
+                            state.notice = "Unpin an item first (16 pins)".into()
+                        } else {
+                            clip.pinned ^= true;
+                            state.journal.trim(state.prefs.history_limit);
+                            state.store();
+                            state.scroll = 0;
+                        }
+                    }
+                }
+                Action::Clear => {
+                    if state.confirm_clear {
+                        state.journal.clips.retain(|c| c.pinned);
+                        state.scroll = 0;
+                        state.store();
+                        state.confirm_clear = false;
+                    } else {
+                        state.confirm_clear = true;
                     }
                 }
                 Action::Copy(i) => {
-                    if let Some(text) = state.journal.clips.get(i) {
-                        state.notice = if unsafe { os::copy_text(h, text) } {
-                            "Copied"
-                        } else {
-                            "Clipboard busy"
-                        }
-                        .into()
+                    state.notice = if state.copy_item(h, i) {
+                        "Copied"
+                    } else {
+                        "Clipboard busy"
                     }
+                    .into();
                 }
                 Action::Calculation => {
                     if let Some(value) = commands::calc(&state.query) {
@@ -1150,6 +1382,46 @@ fn run(safe: bool) -> Result<(), &'static str> {
                         state.light(b.screen.id as usize, value)
                     }
                 }
+                Action::FindTown => {
+                    if state.safe {
+                        state.town_status = "Weather search is disabled in safe mode".into();
+                    } else if state.draft.trim().chars().count() < 2 {
+                        state.town_status = "Enter at least two letters".into()
+                    } else if state.town_rx.is_none() {
+                        let (tx, rx) = std::sync::mpsc::channel();
+                        let name = state.draft.clone();
+                        state.town_rx = Some(rx);
+                        state.towns.clear();
+                        state.town_status = "Searching…".into();
+                        std::thread::spawn(move || {
+                            let _ = tx.send(os::towns(&name));
+                        });
+                    }
+                }
+                Action::ChooseTown(i) => {
+                    if let Some(town) = state.towns.get(i) {
+                        state.prefs.weather = Some(town.coords);
+                        state.prefs.city = Some(town.name.clone());
+                        state.weather_rx = None;
+                        state.forecast = None;
+                        state.save();
+                        state.fetch();
+                        state.input = Input::None;
+                        b.panel(Panel::Weather);
+                        all = true;
+                    }
+                }
+                Action::DisableWeather => {
+                    state.prefs.weather = None;
+                    state.prefs.city = None;
+                    state.forecast = None;
+                    state.weather_rx = None;
+                    state.updated = None;
+                    state.save();
+                    state.input = Input::None;
+                    b.panel(Panel::Weather);
+                    all = true;
+                }
                 Action::WeatherRefresh => state.fetch(),
                 Action::Page(dir) => {
                     match b.panel {
@@ -1163,9 +1435,16 @@ fn run(safe: bool) -> Result<(), &'static str> {
                                 .saturating_add_signed(dir as isize)
                                 .min(state.running.len().saturating_sub(1) / 7)
                         }
+                        Panel::Clipboard => {
+                            let count = state.filtered().count();
+                            state.scroll = state
+                                .scroll
+                                .saturating_add_signed(dir as isize * 5)
+                                .min(count.saturating_sub(1) / 5 * 5);
+                        }
                         Panel::Home => {
                             let count = if state.tab == 0 {
-                                state.journal.clips.len()
+                                state.filtered().count()
                             } else {
                                 state.journal.tasks.len()
                             };
@@ -1177,6 +1456,12 @@ fn run(safe: bool) -> Result<(), &'static str> {
                         _ => {}
                     }
                     b.selected = 0;
+                }
+                Action::ShowDesktop => {
+                    b.panel(Panel::Closed);
+                    if !os::toggle_desktop() {
+                        os::alert("Windows could not toggle the desktop.")
+                    }
                 }
                 Action::Toggle(i) => {
                     match i {
@@ -1190,6 +1475,10 @@ fn run(safe: bool) -> Result<(), &'static str> {
                         7 => state.prefs.cpu ^= true,
                         8 => state.prefs.disk ^= true,
                         9 => state.prefs.desktop_only ^= true,
+                        13 => state.prefs.network ^= true,
+                        14 => state.prefs.active_time ^= true,
+                        15 => state.prefs.desktop ^= true,
+                        16 => state.prefs.profiles ^= true,
                         10 => {
                             state.prefs.theme = if state.prefs.theme == Theme::Dark
                                 || state.prefs.theme == Theme::System && !state.system.0
@@ -1208,9 +1497,20 @@ fn run(safe: bool) -> Result<(), &'static str> {
                         continue;
                     }
                 }
+                Action::Shortcut(index) => {
+                    if !state.can_save {
+                        state.notice = "Shortcut changes unavailable in this session".into()
+                    } else if shortcut.change(index) {
+                        state.prefs.shortcut = index;
+                        state.save();
+                    } else {
+                        state.notice = "Shortcut already in use. Choose another.".into()
+                    }
+                }
                 Action::Profile(i) => {
                     if state.can_save {
                         state.profiles.select(i, &mut state.prefs);
+                        state.prefs.shortcut = shortcut.0;
                         state.pins = state.make_pins();
                         state.save();
                         views = bars(&engine, &state)?;

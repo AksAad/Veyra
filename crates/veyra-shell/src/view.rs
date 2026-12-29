@@ -47,7 +47,7 @@ impl Palette {
             Self {
                 base: 0xf4f7f1f4,
                 end: 0xf0dfdfee,
-                edge: 0x9affffff,
+                edge: 0xd8ffffff,
                 ink: 0xff191822,
                 secondary: 0xff555462,
                 fade: 0x65ffffff,
@@ -57,9 +57,9 @@ impl Palette {
             }
         } else {
             Self {
-                base: 0xed211935,
-                end: 0xef0d192d,
-                edge: 0x38e6dffb,
+                base: 0xec171922,
+                end: 0xeb0a101b,
+                edge: 0x71f4f5ff,
                 ink: 0xfff7f5ff,
                 secondary: 0xffc3c1d0,
                 fade: 0x15ffffff,
@@ -91,16 +91,17 @@ impl Ui<'_, '_> {
     }
     fn shell(&self, b: Box2, r: f32) {
         let [x, y, w, h] = b;
-        for j in (1..=9).rev() {
-            let v = j as f32 * 1.55;
+        for j in (1..=6).rev() {
+            let v = j as f32 * 1.35;
             self.c.rect(
                 [x - v, y - v + 2., w + 2. * v, h + 2. * v],
                 r + v,
-                0x07060917,
+                0x09060917,
             )
         }
-        self.c.rect(b, r, self.p.edge);
-        self.c.gradient(
+        self.c
+            .gradient(b, r, self.p.edge, (self.p.edge & 0x00ffffff) | 0x2c000000);
+        self.c.glass_fill(
             [x + 0.8, y + 0.8, w - 1.6, h - 1.6],
             r - 0.8,
             self.p.base,
@@ -182,46 +183,42 @@ impl Ui<'_, '_> {
         let mut x = 0.;
         let mut anim = false;
         if layout.tasks {
-            let hot = self.hit([x, 0., 192., 40.], Action::Open(Panel::Profiles));
+            let hot = self.hit([x, 0., 124., 40.], Action::Open(Panel::Profiles));
             self.glyph(
-                [x + 6., 0., 24., 40.],
-                "\u{E8B7}",
-                14.,
+                [x + 3., 0., 31., 40.],
+                ["\u{E77B}", "\u{E943}", "\u{E821}", "\u{E82D}", "\u{E7FC}"][s.profiles.current],
+                15.,
                 if hot { p.accent } else { p.secondary },
             );
-            self.text(
-                [x + 32., 0., 76., 40.],
+            self.strong(
+                [x + 32., 0., 72., 40.],
                 profiles::NAMES[s.profiles.current],
-                11.,
-                p.ink,
-            );
-            for i in 0..5 {
-                c.rect(
-                    [x + 110. + i as f32 * 14., 15., 10., 10.],
-                    3.,
-                    if i == s.profiles.current {
-                        p.accent
-                    } else {
-                        p.hot
-                    },
-                );
-            }
-            x += 200.;
-        }
-        if layout.cpu {
-            self.hit([x, 0., 134., 40.], Action::Open(Panel::System));
-            self.glyph([x + 4., 0., 28., 40.], "\u{EEA1}", 15., p.secondary);
-            self.center(
-                [x + 28., 0., 41., 40.],
-                &s.metrics
-                    .cpu
-                    .last()
-                    .map_or_else(|| "—".into(), |n| format!("{n}%")),
                 12.,
                 p.ink,
             );
-            self.chart([x + 72., 11., 49., 18.]);
-            x += 142.;
+            self.glyph([x + 96., 0., 24., 40.], "\u{E70D}", 10., p.secondary);
+            x += 132.;
+        }
+        if layout.disk {
+            self.hit([x, 0., 128., 40.], Action::Open(Panel::System));
+            if let Some((free, total)) = s.metrics.disk {
+                self.ring(
+                    x + 10.,
+                    9.,
+                    (1. - free / total) as f32,
+                    "\u{EDA2}",
+                    p.accent,
+                );
+                self.center(
+                    [x + 35., 0., 88., 40.],
+                    &format!("{free:.0} GB free"),
+                    11.,
+                    p.ink,
+                );
+            } else {
+                self.glyph([x, 0., 128., 40.], "\u{EDA2}", 16., p.ink)
+            }
+            x += 136.;
         }
         if layout.memory {
             self.hit([x, 0., 132., 40.], Action::Open(Panel::System));
@@ -244,6 +241,53 @@ impl Ui<'_, '_> {
                 p.secondary,
             );
             x += 140.;
+        }
+        if layout.cpu {
+            self.hit([x, 0., 134., 40.], Action::Open(Panel::System));
+            self.glyph([x + 4., 0., 28., 40.], "\u{EEA1}", 15., p.secondary);
+            self.center(
+                [x + 28., 0., 41., 40.],
+                &s.metrics
+                    .cpu
+                    .last()
+                    .map_or_else(|| "—".into(), |n| format!("{n}%")),
+                12.,
+                p.ink,
+            );
+            self.chart([x + 72., 11., 49., 18.]);
+            x += 142.;
+        }
+        if layout.network {
+            self.hit([x, 0., 168., 40.], Action::Open(Panel::System));
+            for (i, icon) in ["\u{E74B}", "\u{E74A}"].iter().enumerate() {
+                let u = x + 84. * i as f32;
+                let rate = s.metrics.rates.map_or_else(
+                    || "—".to_string(),
+                    |(down, up)| {
+                        let v = if i == 0 { down } else { up };
+                        if v >= 1000000. {
+                            format!("{:.1} MB/s", v / 1000000.)
+                        } else {
+                            format!("{:.0} KB/s", v / 1000.)
+                        }
+                    },
+                );
+                self.glyph([u + 3., 0., 22., 40.], icon, 13., p.accent);
+                self.strong([u + 26., 0., 60., 40.], &rate, 10., p.ink);
+            }
+            x += 176.;
+        }
+        if layout.active_time {
+            self.hit([x, 0., 112., 40.], Action::Open(Panel::System));
+            self.glyph([x + 5., 0., 29., 40.], "\u{E823}", 15., p.secondary);
+            let t = s.active_time.as_secs() / 60;
+            self.strong(
+                [x + 36., 0., 72., 40.],
+                &format!("{}h {:02}m", t / 60, t % 60),
+                12.,
+                p.ink,
+            );
+            x += 120.;
         }
         let wide = layout.wide;
         let sw = if wide { 292. } else { 100. };
@@ -269,16 +313,26 @@ impl Ui<'_, '_> {
             );
             self.glyph(
                 [x + 96., 0., 24., 40.],
-                if s.volume == Some(0) {
-                    "\u{E74F}"
-                } else {
-                    "\u{E767}"
+                match s.volume {
+                    Some(0) => "\u{E74F}",
+                    Some(1..=33) => "\u{E993}",
+                    Some(34..=66) => "\u{E994}",
+                    _ => "\u{E995}",
                 },
                 13.,
                 p.ink,
             );
             if let Some(level) = s.stats.battery {
-                self.glyph([x + 120., 0., 19., 40.], "\u{E850}", 15., p.ink);
+                self.glyph(
+                    [x + 119., 0., 20., 40.],
+                    s.stats.battery_icon(),
+                    17.,
+                    if level <= 10 && !s.stats.plugged {
+                        0xffef6048
+                    } else {
+                        p.ink
+                    },
+                );
                 self.text(
                     [x + 139., 0., 35., 40.],
                     &format!("{level}%"),
@@ -308,9 +362,9 @@ impl Ui<'_, '_> {
         x += sw + 8.;
         let pw = if wide { 146. } else { 90. };
 
-        let hot = self.hit([x, -3., pw, 46.], Action::Open(Panel::Home));
+        let hot = self.hit([x, 0., pw, 40.], Action::Open(Panel::Home));
         if hot {
-            c.rect([x + 3., 0., pw - 6., 40.], 20., p.hot)
+            c.rect([x + 3., 0., pw - 6., 40.], 11., p.hot)
         }
         if let Some(rem) = s.focus.remaining(Instant::now()) {
             self.glyph([x + 7., 0., 27., 40.], "\u{E916}", 15., p.accent);
@@ -319,19 +373,17 @@ impl Ui<'_, '_> {
             self.glyph([x + 6., 0., 28., 40.], "\u{E8D6}", 15., p.accent);
             self.text([x + 35., 0., pw - 44., 40.], &track.title, 11., p.ink);
         } else {
-            for i in 0..12 {
-                let d = i as f32;
-                let a = if hot { 0x12 } else { 0x0b };
-                c.rect(
-                    [x + pw / 2. - d * 2.2, -d + 12., d * 4.4, 16. + 2. * d],
-                    20.,
-                    (p.accent & 0xffffff) | (a << 24),
-                );
-            }
-            self.glyph([x, 0., pw, 40.], "\u{E945}", 18., p.ink);
             if wide {
-                self.glyph([x + 8., 0., 32., 40.], "\u{E916}", 14., p.secondary);
-                self.glyph([x + pw - 40., 0., 32., 40.], "\u{E8FD}", 14., p.secondary)
+                c.rect([x + 12., 16.5, 7., 7.], 3.5, p.accent);
+                let greeting = match s.stats.hour {
+                    0..=11 => "Good morning",
+                    12..=17 => "Good afternoon",
+                    _ => "Good evening",
+                };
+                self.strong([x + 25., 0., pw - 30., 40.], greeting, 12., p.ink);
+            } else {
+                self.glyph([x + 4., 0., 32., 40.], "\u{E916}", 15., p.ink);
+                self.text([x + 36., 0., 54., 40.], "Home", 12., p.ink)
             }
         }
         x += pw + 8.;
@@ -439,30 +491,28 @@ impl Ui<'_, '_> {
             }
         }
         x += app_w + 8.;
-        if layout.settings {
-            self.hit([x, 0., 40., 40.], Action::Open(Panel::Options));
-            self.ring(x + 9., 9., 0.72, "\u{E713}", p.accent);
+        if layout.desktop {
+            let hot = self.hit([x, 0., 40., 40.], Action::ShowDesktop);
+            self.glyph(
+                [x, 0., 40., 40.],
+                "\u{E770}",
+                17.,
+                if hot { p.accent } else { p.ink },
+            );
             x += 48.;
         }
-        if layout.disk {
-            self.hit([x, 0., 128., 40.], Action::Open(Panel::System));
-            if let Some((free, total)) = s.metrics.disk {
-                self.ring(
-                    x + 10.,
-                    9.,
-                    (1. - free / total) as f32,
-                    "\u{EDA2}",
-                    p.accent,
-                );
-                self.center(
-                    [x + 35., 0., 88., 40.],
-                    &format!("{free:.0} GB free"),
-                    11.,
-                    p.ink,
-                );
-            } else {
-                self.glyph([x, 0., 128., 40.], "\u{EDA2}", 16., p.ink)
-            }
+        if layout.settings {
+            self.hit([x, 0., 40., 40.], Action::Open(Panel::Options));
+            self.glyph(
+                [x, 0., 40., 40.],
+                "\u{E713}",
+                18.,
+                if self.hover == Some(Action::Open(Panel::Options)) {
+                    p.accent
+                } else {
+                    p.ink
+                },
+            );
         }
         anim
     }
@@ -474,6 +524,9 @@ impl Bar<'_> {
     pub(super) fn render(&mut self, s: &State) -> Result<(), &'static str> {
         self.hidden = os::fullscreen(self.screen);
         if self.hidden {
+            if let Some(glass) = &mut self.glass {
+                glass.hide();
+            }
             unsafe {
                 KillTimer(self.hwnd, 2);
                 ShowWindow(self.hwnd, SW_HIDE);
@@ -485,9 +538,10 @@ impl Bar<'_> {
         let w = (r.right - r.left) as f32 / scale;
         let h = (r.bottom - r.top) as f32 / scale;
         let apps = s.dock(self.screen);
-        let layout = Layout::new(w as i32 - 32, &s.prefs, apps.len());
-        let bar_x = (w - layout.width as f32) / 2.;
-        let bar_y = if s.prefs.top { 14. } else { h - 54. };
+        let k = 0.86f32;
+        let layout = Layout::new(((w - 32.) / k) as i32, &s.prefs, apps.len());
+        let bar_x = (w - k * layout.width as f32) / 2.;
+        let bar_y = if s.prefs.top { 12. } else { h - 12. - 40. * k };
         let open = self.panel != Panel::Closed;
         let popup = Popup::place([w, h], self.anchor, self.panel.size(), s.prefs.top);
         let tip = if open || self.drag.is_some() {
@@ -499,6 +553,7 @@ impl Bar<'_> {
                 self.hover
             })
             .and_then(|a| match a {
+                Action::ShowDesktop => Some("Show desktop"),
                 Action::Open(Panel::Apps) => Some("Start · type to search"),
                 Action::Open(Panel::System) => Some("System monitor"),
                 Action::Open(Panel::Options) => Some("Customize"),
@@ -542,7 +597,77 @@ impl Bar<'_> {
             self.surface = Some(Surface::new(self.engine, width, height, scale)?);
         }
         let c = self.surface.as_mut().unwrap();
-        let palette = Palette::new(s);
+        let pieces = [
+            (layout.tasks, 124.),
+            (layout.disk, 128.),
+            (layout.memory, 132.),
+            (layout.cpu, 134.),
+            (layout.network, 168.),
+            (layout.active_time, 112.),
+            (true, if layout.wide { 292. } else { 100. }),
+            (true, if layout.wide { 146. } else { 90. }),
+            (true, 52. + 42. * layout.slots as f32),
+            (layout.desktop, 40.),
+            (layout.settings, 40.),
+        ];
+        let corners = if self.panel == Panel::PinMenu {
+            12.
+        } else {
+            17.
+        };
+        let mut palette = Palette::new(s);
+        let mut live = false;
+        if let Some(glass) = &mut self.glass {
+            if s.system.2 {
+                glass.hide()
+            } else {
+                let mut shapes = Vec::with_capacity(12);
+                if open {
+                    shapes.push([
+                        (popup.left - x0) * scale,
+                        (popup.top - y0) * scale,
+                        popup.width * scale,
+                        popup.height * scale,
+                        corners * popup.scale * scale,
+                    ]);
+                }
+                let mut start = bar_x - x0;
+                for (show, width) in pieces {
+                    if show {
+                        shapes.push([
+                            start * scale,
+                            (bar_y - y0) * scale,
+                            width * k * scale,
+                            40. * k * scale,
+                            11. * k * scale,
+                        ]);
+                        start += (width + 8.) * k;
+                    }
+                }
+                let (pw, ph) = c.dimensions();
+                live = unsafe {
+                    glass.place(
+                        self.hwnd,
+                        [
+                            r.left + (x0 * scale).round() as i32,
+                            r.top + (y0 * scale).round() as i32,
+                            pw,
+                            ph,
+                        ],
+                        &shapes,
+                    )
+                };
+                if live {
+                    let light = palette.ink == 0xff191822;
+                    palette.base = if light { 0xb7fffdfc } else { 0xac171824 };
+                    palette.end = if light { 0x9de3e7f1 } else { 0x97061018 };
+                }
+            }
+        }
+        if !live && !s.system.2 {
+            self.glass = None;
+        }
+
         let key = (
             layout,
             self.panel,
@@ -571,31 +696,18 @@ impl Bar<'_> {
                 bg.move_to(popup.left - x0, popup.top - y0, popup.scale);
                 bg.shell(
                     [0., 0., self.panel.size()[0], self.panel.size()[1]],
-                    if self.panel == Panel::PinMenu {
-                        20.
-                    } else {
-                        28.
-                    },
+                    corners,
                 );
             }
-            bg.move_to(bar_x - x0, bar_y - y0, 1.);
+            bg.move_to(bar_x - x0, bar_y - y0, k);
+            if live {
+                bg.p.base = (palette.base & 0xffffff) | 0x89000000;
+                bg.p.end = (palette.end & 0xffffff) | 0x71000000;
+            }
             let mut u = 0.;
-            for (show, width, pill) in [
-                (layout.tasks, 192., false),
-                (layout.cpu, 134., false),
-                (layout.memory, 132., false),
-                (true, if layout.wide { 292. } else { 100. }, false),
-                (true, if layout.wide { 146. } else { 90. }, true),
-                (true, 52. + 42. * layout.slots as f32, false),
-                (layout.settings, 40., false),
-                (layout.disk, 128., false),
-            ] {
+            for (show, width) in pieces {
                 if show {
-                    if pill {
-                        bg.shell([u, -3., width, 46.], 23.)
-                    } else {
-                        bg.shell([u, 0., width, 40.], 20.)
-                    }
+                    bg.shell([u, 0., width, 40.], 11.);
                     u += width + 8.;
                 }
             }
@@ -621,8 +733,11 @@ impl Bar<'_> {
                 Panel::Home => ui.home(),
                 Panel::Apps => ui.launcher(),
                 Panel::Quick => ui.quick(),
+                Panel::Clipboard => ui.clipboard(),
                 Panel::System => ui.dashboard(),
                 Panel::Weather => ui.weather(),
+                Panel::City => ui.city(),
+                Panel::Guide => ui.guide(),
                 Panel::Options => ui.options(),
                 Panel::Windows => ui.windows(),
                 Panel::Profiles => ui.profiles(),
@@ -631,7 +746,7 @@ impl Bar<'_> {
             }
         }
         self.panel_count = ui.hits.len();
-        ui.move_to(bar_x - x0, bar_y - y0, 1.);
+        ui.move_to(bar_x - x0, bar_y - y0, k);
         let dt = self.last.elapsed().as_secs_f32().clamp(0.001, 0.02);
         self.last = Instant::now();
         let anim = ui.bar(layout, &apps, &mut self.springs, dt);
@@ -644,9 +759,10 @@ impl Bar<'_> {
             } else {
                 self.anchor
             };
-            let x = (mid - bar_x - width / 2.).clamp(0., (layout.width as f32 - width).max(0.));
+            let x =
+                ((mid - bar_x) / k - width / 2.).clamp(0., (layout.width as f32 - width).max(0.));
             let y = if s.prefs.top { 60. } else { -50. };
-            ui.shell([x, y, width, 28.], 13.);
+            ui.shell([x, y, width, 28.], 8.);
             ui.center([x + 4., y, width - 8., 28.], label, 12., ui.p.ink);
         }
         self.targets = ui.hits;

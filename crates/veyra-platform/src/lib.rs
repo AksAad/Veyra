@@ -1,5 +1,6 @@
 pub mod bridge;
 mod forecast;
+pub mod glass;
 mod internal;
 pub mod setup;
 pub use forecast::*;
@@ -185,7 +186,27 @@ pub struct Stats {
     pub date: String,
     pub memory: Option<u32>,
     pub battery: Option<u8>,
+    pub plugged: bool,
     pub online: bool,
+}
+impl Stats {
+    pub fn battery_icon(&self) -> &'static str {
+        let Some(n) = self.battery else {
+            return "\u{E945}";
+        };
+        let levels = if self.plugged {
+            [
+                "\u{E85A}", "\u{E85B}", "\u{E85C}", "\u{E85D}", "\u{E85E}", "\u{E85F}", "\u{E860}",
+                "\u{E861}", "\u{E862}", "\u{E83E}", "\u{EA93}",
+            ]
+        } else {
+            [
+                "\u{E850}", "\u{E851}", "\u{E852}", "\u{E853}", "\u{E854}", "\u{E855}", "\u{E856}",
+                "\u{E857}", "\u{E858}", "\u{E859}", "\u{E83F}",
+            ]
+        };
+        levels[(n.min(100) as usize + 5) / 10]
+    }
 }
 pub fn stats() -> Stats {
     unsafe {
@@ -215,6 +236,7 @@ pub fn stats() -> Stats {
                 && power.BatteryLifePercent <= 100
                 && power.BatteryFlag & 128 == 0)
                 .then_some(power.BatteryLifePercent),
+            plugged: power.ACLineStatus == 1,
             online: InternetGetConnectedState(null_mut(), 0) != 0,
         }
     }
@@ -514,9 +536,53 @@ pub fn shortcut_target(path: &Path) -> Option<PathBuf> {
         (len > 0).then(|| PathBuf::from(String::from_utf16_lossy(&data[..len])))
     }
 }
+pub fn toggle_desktop() -> bool {
+    use windows::Win32::{
+        System::Com::{CLSCTX_INPROC_SERVER, CLSCTX_LOCAL_SERVER, CoCreateInstance},
+        UI::Shell::{IShellDispatch4, Shell},
+    };
+    unsafe {
+        CoCreateInstance::<_, IShellDispatch4>(
+            &Shell,
+            None,
+            CLSCTX_LOCAL_SERVER | CLSCTX_INPROC_SERVER,
+        )
+        .and_then(|shell| shell.ToggleDesktop())
+        .is_ok()
+    }
+}
+pub fn recent_input() -> bool {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+    unsafe {
+        let mut input = LASTINPUTINFO {
+            cbSize: size_of::<LASTINPUTINFO>() as u32,
+            dwTime: 0,
+        };
+        GetLastInputInfo(&mut input) != 0
+            && windows_sys::Win32::System::SystemInformation::GetTickCount()
+                .wrapping_sub(input.dwTime)
+                < 60_000
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn battery_states() {
+        let mut s = Stats {
+            battery: Some(0),
+            ..Default::default()
+        };
+        let empty = s.battery_icon();
+        s.battery = Some(50);
+        let half = s.battery_icon();
+        s.battery = Some(100);
+        let full = s.battery_icon();
+        assert_ne!(empty, half);
+        assert_ne!(half, full);
+        s.plugged = true;
+        assert_ne!(full, s.battery_icon());
+    }
     #[test]
     fn display_metrics() {
         let s = screens();
