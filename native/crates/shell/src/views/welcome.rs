@@ -23,12 +23,12 @@ pub fn draw(ui: &mut Ui, step: u8) {
             a.cut_top(62.0);
             ui.text(&tr("This is {}").replace("{}", smooth_core::APP), a.cut_top(36.0), 26.0, 600, c.text);
             a.cut_top(6.0);
-            let h = ui.para(tr("A floating bar instead of the taskbar, and one pill in the middle that turns into whatever you need: music, search, notes, a timer."), a, 14.0, c.dim);
+            let h = ui.para("Start and Search are on the left. Hover over an app to see its windows. Select the clock for music, your calendar and timers.", a, 14.0, c.dim);
             a.cut_top(h + 20.0);
             for (gl, t) in [
-                (g::KEYBOARD, tr("The Windows key opens Start and search")),
-                (g::SHIELD, tr("No account, no tracking, everything stays on this PC")),
-                (g::RESTART, tr("Quit at any time and your taskbar comes back")),
+                (g::SETTINGS, "Select volume, then Customize, to change the look."),
+                (g::SHIELD, "Clipboard history starts off. Enable it in Privacy."),
+                (g::KEYBOARD, "Preview keeps the Windows taskbar and shortcuts."),
             ] {
                 let mut r = a.cut_top(30.0);
                 ui.p.icon(gl, r.cut_left(20.0), 15.0, c.accent);
@@ -55,7 +55,7 @@ pub fn draw(ui: &mut Ui, step: u8) {
             ui.button(next, None, tr("Continue"), Kind::Primary, Act::Open(What::Welcome(2)));
         }
         _ => {
-            head(ui, &mut a, tr("How deep should it go?"), tr("Everything here can be undone with one click."));
+            head(ui, &mut a, "Windows integration", "The first two options only apply when you launch with --replace.");
             let g = &st.cfg.general;
             type Row<'a> = (&'a str, &'a str, bool, Act);
             let rows: [Row; 3] = [
@@ -73,7 +73,7 @@ pub fn draw(ui: &mut Ui, step: u8) {
                 let q = r.inset(pad, 0.0);
                 ui.text(t, rect(q.x, q.y + 7.0, q.w - 60.0, 20.0), 13.5, 600, c.text);
                 ui.text(s, rect(q.x, q.y + 27.0, q.w - 60.0, 18.0), 12.0, 400, c.dim);
-                ui.toggle(r, pad, 16.0, on, t, act);
+                ui.toggle(r, pad, 7.0, on, t, act);
             }
             ui.button(foot.cut_right(110.0).inset(6.0, 0.0), None, tr("Back"), Kind::Quiet, Act::Open(What::Welcome(1)));
             ui.button(next, None, tr("Start"), Kind::Primary, Act::Close);
@@ -90,6 +90,6 @@ pub fn mark(ui: &Ui, r: Rect) {
     let c = ui.c;
     let (s, gap) = (r.w * 0.46, r.w * 0.08);
     for (i, col) in [c.accent, c.accent.mix(c.text, 0.55), c.accent.mix(c.text, 0.55), c.accent].into_iter().enumerate() {
-        ui.p.fill(rect(r.x + (i % 2) as f32 * (s + gap), r.y + (i / 2) as f32 * (s + gap), s, s), s * 0.38, col);
+        ui.p.fill(rect(r.x + (i % 2) as f32 * (s + gap), r.y + (i / 2) as f32 * (s + gap), s, s), s * 0.16, col);
     }
 }

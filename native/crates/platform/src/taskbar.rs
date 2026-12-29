@@ -38,6 +38,50 @@ pub fn explorer_bars() -> Vec<HWND> {
     out
 }
 
+/// Explorer can coexist with other tray hosts. Only invoke its hidden-icons
+/// control, never the first generic tray icon (several share an automation ID).
+/// The caller falls back to Windows' tray shortcut on other locales or builds.
+pub fn open_overflow() -> bool {
+    use windows::Win32::System::Com::*;
+    use windows::Win32::System::Variant::VARIANT;
+    use windows::Win32::UI::Accessibility::*;
+    fn invoke() -> Result<()> {
+        unsafe {
+            let automation: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
+            let name = automation.CreatePropertyCondition(UIA_NamePropertyId, &VARIANT::from("Show Hidden Icons"))?;
+            for bar in explorer_bars() {
+                let Ok(bridge) = FindWindowExW(Some(bar), None, w!("Windows.UI.Composition.DesktopWindowContentBridge"), None) else { continue };
+                let Ok(root) = automation.ElementFromHandle(bridge) else { continue };
+                let Ok(button) = root.FindFirst(TreeScope_Descendants, &name) else { continue };
+                if button.CurrentClassName()?.to_string() != "SystemTray.NormalButton" || !button.CurrentIsEnabled()?.as_bool() {
+                    continue;
+                }
+                let action: IUIAutomationInvokePattern = button.GetCurrentPatternAs(UIA_InvokePatternId)?;
+                return action.Invoke();
+            }
+            Err(Error::from(E_FAIL))
+        }
+    }
+    // UI Automation must not be called on the thread hosting our own providers.
+    std::thread::Builder::new()
+        .name("tray-overflow".into())
+        .spawn(|| {
+            let opened = unsafe {
+                if CoInitializeEx(None, COINIT_MULTITHREADED).is_ok() {
+                    let ok = invoke().is_ok();
+                    CoUninitialize();
+                    ok
+                } else {
+                    false
+                }
+            };
+            if !opened {
+                crate::keys::system_view(true);
+            }
+        })
+        .is_ok()
+}
+
 // Commands of Explorer's taskbar. Microsoft does not document the numbers. The official ways look for the first taskbar and may find
 // ours, or end in a message that no program can open this.
 const RUN: usize = 401;

@@ -78,6 +78,10 @@ pub fn pill_height(st: &State) -> f32 {
 pub fn draw(ui: &mut Ui, i: Island) {
     let (st, ctx, c, h) = (ui.st, ui.ctx, ui.c, ui.p.area().h);
     let sh = ui.p.shared();
+    if st.cfg.bar.compact && i == Island::Status {
+        let a = ui.p.area();
+        ui.p.fill(a, 4.0, if c.dark { rgb(0x101011).alpha(0.6) } else { c.card });
+    }
     if let Some(whole) = whole(st, i) {
         let a = ui.p.area();
         let s = ui.spot(a, &whole.0, a.h / 2.0, whole.1);
@@ -1017,6 +1021,31 @@ pub fn code(ui: &mut Ui) {
 mod tests {
     fn plain() -> smooth_platform::util::SystemLook {
         smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None }
+    }
+    #[test]
+    fn compact_buttons_dispatch_distinct_actions_without_moving_their_hit_targets() {
+        use super::*;
+        use crate::ui::tests::{screen, Easel};
+        let mut st = State::new(smooth_core::config::Config::desktop(), plain());
+        st.tasks = (0..5).map(|i| smooth_core::tasks::Task { id: format!("app-{i}"), pinned: i < 3, windows: vec![i + 1] }).collect();
+        let mut ctx = screen(900.0);
+        ctx.apps = 4;
+        let easel = Easel::new();
+        let render = |st: &State| easel.draw(st, ctx, (leading(st, ctx) + slot(st) * 5.0, H), |ui| draw(ui, Island::Apps));
+        let out = render(&st);
+        assert!(matches!(out.spots[0].act, Act::Toggle(What::Start)));
+        assert!(matches!(out.spots[1].act, Act::Open(What::Start)));
+        assert!(matches!(out.spots[2].act, Act::TaskView));
+        assert!(matches!(out.spots[7].act, Act::Toggle(What::Widget(Island::Apps))));
+        assert!(out.spots.windows(2).all(|pair| pair[0].r.right() <= pair[1].r.x));
+        for spot in &out.spots[3..7] {
+            assert!(matches!(&spot.act,Act::App(id) if Some(id)==spot.pic.as_ref()));
+            assert!(out.sprites.iter().any(|s| s.magnify && Some(&s.key) == spot.pic.as_ref()));
+        }
+        st.cfg.bar.magnify = false;
+        st.active = 2;
+        let still = render(&st);
+        assert!(out.spots.iter().map(|s| s.r).eq(still.spots.iter().map(|s| s.r)));
     }
     #[test]
     fn show_desktop_is_a_button_without_a_panel() {

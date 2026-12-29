@@ -99,6 +99,7 @@ pub fn tile(t: Tile) -> (char, &'static str) {
         Tile::Focus => (g::FOCUS, tr("Focus")),
         Tile::Theme => (g::BRUSH, tr("Theme")),
         Tile::Screenshot => (g::PICTURE, tr("Screenshot")),
+        Tile::Customize => (g::SETTINGS, "Customize"),
         Tile::ColourPicker => (g::PICKER, tr("Colour picker")),
         Tile::NightLight => (g::NIGHT, tr("Night light")),
         Tile::DarkMode => (g::CONTRAST, tr("Dark mode")),
@@ -234,10 +235,10 @@ fn head(ui: &mut Ui, a: &mut Rect, title: &str, switch: Option<(bool, Act)>) {
 #[allow(clippy::too_many_arguments)]
 fn wide(ui: &mut Ui, r: Rect, t: Tile, glyph: char, title: &str, sub: &str, on: bool, act: Act, more: Option<Act>) {
     let c = ui.c;
-    ui.p.fill(r, 17.0, if on { c.accent.alpha(0.24) } else { c.card });
+    ui.p.fill(r, 7.0, if on { c.accent.alpha(0.18) } else { c.card });
     // Some have nothing to switch and only lead further.
     let role = if matches!(act, Act::Open(_) | Act::Url(_)) { Role::Button } else { Role::Toggle(on) };
-    let s = ui.spot(r, &format!("{title}: {sub}"), 17.0, act);
+    let s = ui.spot(r, &format!("{title}: {sub}"), 7.0, act);
     s.role = role;
     s.alt = page(t);
     let mut a = r.inset(11.0, 0.0);
@@ -248,7 +249,7 @@ fn wide(ui: &mut Ui, r: Rect, t: Tile, glyph: char, title: &str, sub: &str, on: 
     if let Some(m) = more {
         let b = a.cut_right(22.0);
         ui.p.icon(g::RIGHT, b, 11.0, c.dim);
-        ui.spot(rect(b.x - 6.0, r.y, r.right() - b.x + 6.0, r.h), &format!("{title}: {}", tr("more")), 17.0, m);
+        ui.spot(rect(b.x - 6.0, r.y, r.right() - b.x + 6.0, r.h), &format!("{title}: {}", tr("more")), 7.0, m);
     }
     ui.text(title, rect(a.x, a.cy() - 18.0, a.w, 18.0), 13.0, 600, c.text);
     ui.text(sub, rect(a.x, a.cy() + 1.0, a.w, 16.0), 11.5, 400, c.dim);
@@ -257,7 +258,7 @@ fn wide(ui: &mut Ui, r: Rect, t: Tile, glyph: char, title: &str, sub: &str, on: 
 fn small(ui: &mut Ui, r: Rect, t: Tile, glyph: char, label: &str, on: Option<bool>, act: Act) {
     let c = ui.c;
     let lit = on == Some(true);
-    ui.p.fill(r, 15.0, if lit { c.accent } else { c.card });
+    ui.p.fill(r, 7.0, if lit { c.accent } else { c.card });
     ui.p.icon(glyph, rect(r.x, r.y + 9.0, r.w, 24.0), 17.0, if lit { c.on_accent } else { c.text });
     let name = rect(r.x + 2.0, r.bottom() - 25.0, r.w - 4.0, 16.0);
     // The same name as in the settings, or a shorter one where a language has no room for it.
@@ -265,7 +266,7 @@ fn small(ui: &mut Ui, r: Rect, t: Tile, glyph: char, label: &str, on: Option<boo
     // Some languages need a little more room.
     let size = (10.8 * name.w / ui.p.measure(short, 10.8, 400)).clamp(9.6, 10.8);
     ui.center(short, name, size, 400, if lit { c.on_accent } else { c.dim });
-    let s = ui.spot(r, label, 15.0, act);
+    let s = ui.spot(r, label, 7.0, act);
     s.alt = page(t);
     if let Some(v) = on {
         s.role = Role::Toggle(v);
@@ -346,6 +347,7 @@ fn small_tile(ui: &mut Ui, r: Rect, t: Tile) {
             (Some(dark), Act::Set(Rc::new(move |c| c.look.theme = if dark { Theme::Light } else { Theme::Dark })))
         }
         Tile::Screenshot => (None, Act::Url("ms-screenclip:".into())),
+        Tile::Customize => (None, Act::Open(What::Settings(Page::Look))),
         Tile::ColourPicker => (None, Act::ColorPicker),
         Tile::NightLight => (st.night, st.night.map_or(page(t), |on| Act::Night(!on))),
         Tile::DarkMode => (Some(st.all_dark), Act::AllDark(!st.all_dark)),
@@ -612,7 +614,7 @@ pub fn body(ui: &mut Ui, q: Quick) {
                 let key = st.tray[i].pin_key.clone();
                 let label = tray_label(st, i);
                 let on = st.cfg.bar.tray_pins.contains(&key);
-                ui.p.fill(r, 13.0, c.card);
+                ui.p.fill(r, 6.0, c.card);
                 ui.toggle(r, 12.0, 13.0, on, &label, toggle_pin(key));
                 let mut row = r.inset(12.0, 0.0);
                 ui.picture(&IconRef::File(format!("tray:{i}")), row.cut_left(22.0).center(16.0, 16.0));

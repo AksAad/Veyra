@@ -160,6 +160,7 @@ pub enum Tile {
     Theme,
     Screenshot,
     ColourPicker,
+    Customize,
     NightLight,
     DarkMode,
     Airplane,
@@ -182,6 +183,7 @@ impl Tile {
         Tile::Theme,
         Tile::Screenshot,
         Tile::ColourPicker,
+        Tile::Customize,
         Tile::NightLight,
         Tile::DarkMode,
         Tile::Airplane,
@@ -868,6 +870,7 @@ impl Config {
     /// Preserve the upstream presets for imported settings and the Middle layout.
     pub fn desktop() -> Self {
         let mut c = Self::default();
+        c.look.font = "Futura".into();
         c.look.theme = Theme::Dark;
         c.look.tint = 0.95;
         c.look.accent = "#e2b2ed".into();
@@ -880,6 +883,11 @@ impl Config {
         c.bar.floating_panels = true;
         c.bar.icon_size = 24.0;
         c.bar.peek = true;
+        for tile in &mut c.quick.tiles {
+            if *tile == Tile::ColourPicker {
+                *tile = Tile::Customize;
+            }
+        }
         c.status.date = DateShows::Windows;
         c.status.keyboard = Shows::Always;
         c.status.two_lines = true;

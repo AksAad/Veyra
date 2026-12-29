@@ -240,7 +240,7 @@ impl<'a, 'p> Ui<'a, 'p> {
         h
     }
     pub fn card(&self, r: Rect) {
-        self.p.fill(r, 16.0, self.c.card);
+        self.p.fill(r, 8.0, self.c.card);
     }
     /// Make an area clickable.
     pub fn spot(&mut self, r: Rect, label: &str, glow: f32, act: Act) -> &mut Spot {
@@ -251,7 +251,7 @@ impl<'a, 'p> Ui<'a, 'p> {
             label: label.into(),
             detail: String::new(),
             role: Role::Button,
-            glow: Some(glow),
+            glow: Some(if r.w > 1.4 * r.h && glow < r.h / 2.0 { glow.min(7.0) } else { glow }),
             value: 0.0,
             tip: None,
             drag: None,
@@ -270,7 +270,7 @@ impl<'a, 'p> Ui<'a, 'p> {
             Kind::Normal => (self.c.track, self.c.text),
             Kind::Quiet => (Color::BLACK.alpha(0.0), self.c.dim),
         };
-        let q = (r.h / 2.0).min(14.0);
+        let q = (r.h / 2.0).min(6.0);
         self.p.fill(r, q, bg);
         match glyph {
             Some(gl) if label.is_empty() => self.p.icon(gl, r, 14.0, fg),
@@ -299,7 +299,7 @@ impl<'a, 'p> Ui<'a, 'p> {
     /// A thick slider with an icon inside.
     pub fn slider(&mut self, r: Rect, value: f32, glyph: Option<char>, label: &str, slide: Slide) -> &mut Spot {
         let v = value.clamp(0.0, 1.0);
-        let q = r.h / 2.0;
+        let q = (r.h / 2.0).min(7.0);
         self.p.fill(r, q, self.c.track);
         let fill = rect(r.x, r.y, (r.h + (r.w - r.h) * v).max(r.h), r.h);
         self.p.fill(fill, q, self.c.accent);
@@ -313,11 +313,11 @@ impl<'a, 'p> Ui<'a, 'p> {
         s
     }
     pub fn segments(&mut self, r: Rect, items: &[(String, bool, Act)]) {
-        self.p.fill(r, 12.0, self.c.well);
+        self.p.fill(r, 7.0, self.c.well);
         let cells = r.inset(3.0, 3.0).columns(items.len(), 3.0);
         for ((label, on, act), cell) in items.iter().zip(cells) {
             if *on {
-                self.p.fill(cell, 9.5, self.c.raised);
+                self.p.fill(cell, 5.0, self.c.raised);
             }
             self.center(label, cell.inset(4.0, 0.0), 12.5, if *on { 600 } else { 400 }, if *on { self.c.text } else { self.c.dim });
             let s = self.spot(cell, label, 9.5, act.clone());
@@ -326,7 +326,7 @@ impl<'a, 'p> Ui<'a, 'p> {
     }
     pub fn field(&mut self, r: Rect, f: Field, placeholder: &str, glyph: Option<char>, size: f32) {
         let on = self.st.field == Some(f);
-        self.p.fill(r, (r.h / 2.0).min(14.0), if on { self.c.raised } else { self.c.well });
+        self.p.fill(r, (r.h / 2.0).min(6.0), if on { self.c.raised } else { self.c.well });
         let mut a = r.inset(14.0, 0.0);
         if let Some(gl) = glyph {
             self.p.icon(gl, a.cut_left(18.0), 15.0, self.c.dim);

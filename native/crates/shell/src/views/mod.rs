@@ -201,11 +201,10 @@ fn swatch(t: &str) -> Option<smooth_core::color::Color> {
 pub fn radius(w: &What, h: f32) -> f32 {
     match w {
         What::Island(_) => (h / 2.0).min(24.0),
-        What::Menu(_) => 18.0,
-        What::Carried(_) => 15.0,
-        What::Tip(_) => 11.0,
-        What::Widget(_) | What::Weather | What::Windows(_) => 24.0,
-        _ => 28.0,
+        What::Menu(_) | What::Carried(_) => 8.0,
+        What::Tip(_) => 5.0,
+        What::Widget(_) | What::Weather | What::Windows(_) => 10.0,
+        _ => 12.0,
     }
 }
 

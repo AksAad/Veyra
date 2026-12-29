@@ -171,13 +171,13 @@ impl App {
             Act::TaskView => {
                 self.close(false);
                 if !smooth_platform::keys::system_view(false) {
-                    self.open_switcher();
+                    self.open(What::Widget(smooth_core::config::Island::Apps), Some(at.monitor), Some(at.from));
                 }
             }
             Act::TrayOverflow => {
                 if self.run.trial || !self.st.cfg.general.replace_taskbar {
                     self.close(false);
-                    if smooth_platform::keys::system_view(true) {
+                    if taskbar::open_overflow() {
                         return;
                     }
                 }

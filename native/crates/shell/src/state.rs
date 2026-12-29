@@ -768,7 +768,7 @@ impl State {
     /// The islands of a screen, from left to right.
     pub fn islands_on(&self, monitor: isize) -> impl Iterator<Item = Island> + '_ {
         let key = self.key(monitor);
-        let idle = self.cfg.bar.compact && matches!(self.pill(), Pill::Idle);
+        let idle = self.cfg.bar.compact && self.cfg.bar.floating_panels && matches!(self.pill(), Pill::Idle);
         self.cfg.bar.islands().filter(move |i| !(idle && *i == Island::Pill) && self.cfg.bar.is_on(*i, key))
     }
     /// The app buttons of one screen.

@@ -9,6 +9,7 @@ Smooth contributors retain copyright in their work. VEYRA Native as a whole is l
 - Imported the six crates and locked dependencies from the revision above. Isolated executable name, data directory, window classes, mutex, Windows installation, configuration export, CLI, test environment and update repository.
 - Made no arguments equivalent to `--try`. Explicit `--replace` selects the upstream integration path. Recovery and update restarts preserve that choice. Preview failure skips changes to Explorer. Startup and installation shortcuts default to preview.
 - Made clipboard history, notification access, usage sources and automatic update checks opt-in. These remain available under Settings.
+- Added the continuous desktop layout with left-aligned apps, Search and Task View, the Explorer tray action, battery and language indicators, stacked time and date, and an idle center that clears when contextual content ends. Added a compositor spring for the dock, preview linking, shared panel styling, a Customize tile, first-run text and native checks.
 - See the git history for individual changes. The corresponding source and build scripts are provided in the tagged repository alongside the binary release.
 
 ## Build from source

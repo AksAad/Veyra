@@ -44,7 +44,16 @@ fn tile(k: f32) -> f32 {
 /// How wide the edge is that a list can be dragged by.
 const GRIP: f32 = 8.0;
 /// How much an icon grows right under the pointer.
-pub const GROWTH: f32 = 1.4;
+pub const GROWTH: f32 = 1.48;
+
+/// A point outside the image lifts the whole icon off its running indicator.
+fn dock_origin(height: f32, edge: Edge) -> f32 {
+    if edge == Edge::Bottom {
+        height * 1.42
+    } else {
+        -height * 0.42
+    }
+}
 
 pub fn px(r: Rect, k: f32) -> Rect {
     let (x, y) = ((r.x * k).round(), (r.y * k).round());
@@ -539,10 +548,11 @@ impl Page {
                         let ground = if s.draw == Drawn::Mark { r.h / 2.0 } else { self.ground(cx, r.h) };
                         l.visual.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: ground, Z: 0.0 })?;
                     }
-                    if fresh && s.magnify {
-                        holder.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: self.ground(cx, r.h), Z: 0.0 })?;
+                    if (fresh || changed) && s.magnify {
+                        holder.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: dock_origin(r.h, cx.st.cfg.bar.edge), Z: 0.0 })?;
                         if cx.st.cfg.bar.magnify && !cx.motion.reduced {
-                            cx.lens.attach(&holder.cast()?, 92.0 * k, GROWTH)?;
+                            let growth = GROWTH.min(42.0 / s.r.w);
+                            cx.lens.attach(&holder.cast()?, 82.0 * k, growth)?;
                         }
                     }
                     if self.held.as_deref() != Some(&s.key) {
@@ -1001,6 +1011,14 @@ fn hover_neighbors(a: Rect, r: Rect) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dock_scales_away_from_the_edge_without_hiding_the_indicator() {
+        let h = 24.0;
+        let lift = (dock_origin(h, Edge::Bottom) - h) * (GROWTH - 1.0);
+        assert!((4.0..6.0).contains(&lift));
+        assert!((lift + dock_origin(h, Edge::Top) * (GROWTH - 1.0)).abs() < 0.001);
+        assert!(h * GROWTH < 44.0);
+    }
     #[test]
     fn tray_hover_slides_in_both_directions_at_110_dpi() {
         let [a, b, c] = [5.0, 37.0, 69.0].map(|x| px(rect(x, 0.0, 32.0, 32.0), 110.0 / 96.0));

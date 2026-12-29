@@ -277,13 +277,14 @@ impl Caret {
 /// How far the pointer reaches: icons near it grow. One per bar.
 pub struct Lens {
     pub props: CompositionPropertySet,
+    target: Cell<Option<f32>>,
 }
 impl Lens {
     pub fn new(gfx: &Gfx) -> Result<Lens> {
         let props = gfx.compositor.CreatePropertySet()?;
         props.InsertScalar(h!("x"), 0.0)?;
         props.InsertScalar(h!("k"), 0.0)?;
-        Ok(Lens { props })
+        Ok(Lens { props, target: Cell::new(None) })
     }
     /// Let a visual centred at `x` (in the lens' coordinates) grow up to `max` times.
     pub fn attach(&self, v: &Visual, reach: f32, max: f32) -> Result<()> {
@@ -295,15 +296,25 @@ impl Lens {
         e.SetScalarParameter(h!("m"), max - 1.0)?;
         v.StartAnimation(h!("Scale"), &e)
     }
-    pub fn follow(&self, x: f32) -> Result<()> {
-        self.props.InsertScalar(h!("x"), x)
-    }
-    /// 1 while the pointer is over the bar, 0 otherwise.
-    pub fn strength(&self, k: f32, time: Duration) -> Result<()> {
-        let c = self.props.Compositor()?;
-        let a = c.CreateScalarKeyFrameAnimation()?;
-        a.InsertKeyFrame(1.0, k)?;
-        a.SetDuration(span(time.max(Duration::from_millis(1))))?;
-        self.props.StartAnimation(h!("k"), &a)
+    /// Drive both the focus point and envelope on the compositor thread. Stable
+    /// button centres avoid jitter when a magnified bitmap crosses the pointer.
+    pub fn aim(&self, at: Option<f32>, spring: Option<Spring>) -> Result<()> {
+        let previous = self.target.replace(at);
+        if previous == at {
+            return Ok(());
+        }
+        if let Some(x) = at {
+            if previous.is_some() {
+                go(&self.props, h!("x"), None, x, spring.map(|s| Spring { omega: s.omega * 1.65, zeta: 0.91 }), Duration::ZERO)?;
+            } else {
+                self.props.StopAnimation(h!("x"))?;
+                self.props.InsertScalar(h!("x"), x)?;
+            }
+        }
+        if previous.is_some() != at.is_some() {
+            let envelope = spring.map(|s| Spring { omega: s.omega * 1.18, zeta: if at.is_some() { 0.64 } else { 1.0 } });
+            go(&self.props, h!("k"), None, if at.is_some() { 1.0 } else { 0.0 }, envelope, Duration::ZERO)?;
+        }
+        Ok(())
     }
 }

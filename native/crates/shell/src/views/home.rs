@@ -160,6 +160,10 @@ pub fn draw(ui: &mut Ui) {
         }
         if rows == 0 {
             match on {
+                Tab::Stash if !st.cfg.feeds.clipboard => {
+                    ui.empty(rect(list.x, list.y, list.w, list.h - 38.0), g::STASH, "Clipboard history is off", "Choose what to save in Privacy");
+                    ui.button(rect(list.cx() - 78.0, list.bottom() - 36.0, 156.0, 32.0), Some(g::SETTINGS), tr("Privacy"), Kind::Normal, Act::Open(What::Settings(Page::Privacy)));
+                }
                 Tab::Stash => ui.empty(list, g::STASH, tr("Nothing here yet"), tr("What you copy waits here for you")),
                 Tab::Todo => ui.empty(list, g::TODO, tr("All done"), tr("Write down what you must not forget")),
                 Tab::Notes if st.notes_denied => {
@@ -197,18 +201,18 @@ fn media(ui: &mut Ui, r: Rect) {
     let Some(t) = &st.track else { return };
     let tint = music_color(st);
     let open = player_target(st, &t.app);
-    ui.p.fill_gradient(r, 18.0, &[(0.0, tint.alpha(0.26)), (1.0, tint.alpha(0.07))], true);
+    ui.p.fill_gradient(r, 8.0, &[(0.0, tint.alpha(0.17)), (1.0, tint.alpha(0.055))], true);
     let mut a = r.inset(12.0, 12.0);
     let cover = a.cut_left(92.0);
     match &st.cover {
-        Some(k) => ui.p.image(&k.1, cover, 13.0, 1.0),
+        Some(k) => ui.p.image(&k.1, cover, 6.0, 1.0),
         None => {
-            ui.p.fill(cover, 13.0, c.track);
+            ui.p.fill(cover, 6.0, c.track);
             ui.picture(&IconRef::App(t.app.clone()), cover.center(44.0, 44.0));
         }
     }
     if let Some(act) = &open {
-        let s = ui.spot(cover, tr("Open"), 13.0, act.clone());
+        let s = ui.spot(cover, tr("Open"), 6.0, act.clone());
         s.detail = t.title.clone();
     }
     a.cut_left(14.0);
@@ -436,9 +440,9 @@ fn calendar(ui: &mut Ui, mut a: Rect, events: usize) {
             let on = d == st.day;
             let q = r.center(36.0, 36.0);
             if on {
-                ui.p.fill(q, 12.0, c.accent);
+                ui.p.fill(q, 6.0, c.accent);
             } else if d == today {
-                ui.p.stroke(q, 12.0, 1.5, c.accent);
+                ui.p.stroke(q, 6.0, 1.5, c.accent);
             }
             let col = if on {
                 c.on_accent
@@ -488,7 +492,7 @@ pub fn day(ui: &mut Ui) {
     let wide = times.iter().map(|t| ui.p.measure(&t.1, 12.5, 600) + 8.0).fold(62.0, f32::max);
     for (i, ((_, end, title, place, own), (all_day, when))) in list.iter().zip(&times).enumerate() {
         let mut r = day_row(w, i).inset(0.0, 2.0);
-        ui.p.fill(r, 11.0, c.card);
+        ui.p.fill(r, 6.0, c.card);
         let past = st.day < st.today() || !all_day && *end < st.now;
         ui.p.fill(rect(r.x + 7.0, r.y + 8.0, 3.0, r.h - 16.0), 1.5, if past { c.faint } else { c.accent });
         r.cut_left(18.0);

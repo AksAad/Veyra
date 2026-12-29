@@ -185,6 +185,32 @@ mod tests {
         Gfx::fonts().unwrap()
     }
     #[test]
+    fn desktop_keeps_left_apps_and_right_status_apart_at_all_scales() {
+        let sh = shared();
+        for width in [640.0, 720.0, 840.0, 960.0, 1050.0, 1280.0, 1920.0, 2560.0] {
+            for edge in [Edge::Top, Edge::Bottom] {
+                let (mut ctx, mut st) = screen(width, 800.0);
+                st.cfg = smooth_core::config::Config::desktop();
+                st.cfg.bar.edge = edge;
+                st.tasks = (0..48).map(|i| smooth_core::tasks::Task { id: i.to_string(), windows: vec![i + 1], pinned: i < 4 }).collect();
+                let placed = islands(&st, &sh, &mut ctx, None);
+                let at = |i| placed.iter().find(|v| v.0 == i).unwrap().1;
+                let (apps, status) = (at(Island::Apps), at(Island::Status));
+                assert!(apps.x >= 0.0 && apps.x <= 8.0 && apps.right() <= status.x);
+                assert!((status.right() - width + 6.0).abs() < 0.1);
+                assert_eq!(strip(&st), 46.0);
+                // The widest desktop can fit the entire list. Reserve a More
+                // button on narrower displays only when another app cannot fit.
+                let capacity = ((status.x - GAP - apps.x - bar::leading(&st, ctx)) / bar::slot(&st)).floor() as usize;
+                let all = st.tasks.len();
+                assert_eq!(ctx.apps, if all <= capacity { all } else { capacity - 1 }, "width {width}");
+                assert!(!placed.iter().any(|v| v.0 == Island::Pill));
+                let pop = popover(&st, ctx, status, (384.0, 460.0));
+                assert!(if edge == Edge::Bottom { pop.bottom() < status.y } else { pop.y > status.bottom() });
+            }
+        }
+    }
+    #[test]
     fn tray_only_takes_space_for_visible_pins() {
         let sh = shared();
         let (mut ctx, mut st) = screen(1920.0, 1080.0);

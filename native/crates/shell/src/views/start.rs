@@ -48,7 +48,7 @@ pub fn draw(ui: &mut Ui) {
     let (st, c) = (ui.st, ui.c);
     let mut a = ui.p.area().inset(PAD, PAD);
     let top = a.cut_top(48.0);
-    ui.field(top, Field::Search, tr("Search apps, files and the web"), Some(g::SEARCH), 15.0);
+    ui.field(top, Field::Search, tr("Search apps, files and the web"), Some(g::SEARCH), 13.0);
     a.cut_top(12.0);
     if searching(st) {
         return results(ui, a);
@@ -89,7 +89,7 @@ fn recent(st: &State) -> usize {
 
 fn tile(ui: &mut Ui, r: Rect, id: &str, name: &str) {
     let q = r.inset(4.0, 3.0);
-    ui.spot(q, name, 16.0, Act::Launch(id.into())).alt = Act::Open(What::Menu(Menu::StartApp(id.into())));
+    ui.spot(q, name, 6.0, Act::Launch(id.into())).alt = Act::Open(What::Menu(Menu::StartApp(id.into())));
     ui.picture(&IconRef::App(id.into()), rect(q.cx() - 20.0, q.y + 12.0, 40.0, 40.0));
     ui.center(name, rect(q.x + 5.0, q.bottom() - 28.0, q.w - 10.0, 20.0), 12.0, 400, ui.c.text);
 }

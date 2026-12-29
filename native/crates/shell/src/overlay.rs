@@ -312,7 +312,7 @@ impl Overlay {
     }
     fn shadow(st: &State) -> f32 {
         if st.pal.dark {
-            1.0
+            0.5
         } else {
             0.55
         }
@@ -957,20 +957,13 @@ impl Overlay {
         layout::islands(st, &self.gfx.shared, &mut ctx, None).into_iter().find(|(k, _)| *k == i).map(|(_, r)| r)
     }
 
-    /// The pointer is over the apps, at `x` in units of the interface, or no longer there.
-    pub fn magnify(&self, x: Option<f32>, motion: Motion) {
-        let _ = match x {
-            Some(x) => {
-                let left = self.island(Island::Apps).map_or(0.0, |r| r.x);
-                self.lens.follow((x - left) * self.scale)
-            }
-            None => Ok(()),
-        }
-        .and_then(|_| self.lens.strength(x.is_some() as u8 as f32, motion.popover()));
-    }
-    pub fn lens_to(&self, x: f32) {
-        let left = self.island(Island::Apps).map_or(0.0, |r| r.x);
-        let _ = self.lens.follow((x - left) * self.scale);
+    /// Preview tiles retain a visual link with the app that owns them.
+    pub fn magnify(&self, app: Option<&str>, motion: Motion) {
+        let centre = app.filter(|_| !motion.reduced).and_then(|id| {
+            let surface = self.surface(Slot::Bar(Island::Apps))?;
+            surface.page.out.spots.iter().find(|s| s.pic.as_deref() == Some(id)).map(|s| s.r.cx() * self.scale)
+        });
+        let _ = self.lens.aim(centre, motion.follow());
     }
 
     pub fn levels(&self, v: &[f32; 5], time: Duration) {
