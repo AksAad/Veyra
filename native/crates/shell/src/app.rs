@@ -2105,6 +2105,7 @@ impl App {
         });
         let island = match &what {
             What::Widget(i) => *i,
+            What::Home | What::Clips if self.st.cfg.bar.compact => Island::Status,
             What::Weather | What::Quick(_) => Island::Status,
             What::Start if self.st.cfg.bar.floating_panels => Island::Apps,
             What::Windows(_) => Island::Apps,
@@ -2676,7 +2677,7 @@ impl App {
         }
         self.unsaved.config = true;
         self.after(Tick::Save, 400);
-        if was.look != now.look || was.general.language != now.general.language {
+        if was.bar.compact != now.bar.compact || was.look != now.look || was.general.language != now.general.language {
             if was.look.font != now.look.font {
                 self.gfx.shared.set_family(&now.look.font);
             }

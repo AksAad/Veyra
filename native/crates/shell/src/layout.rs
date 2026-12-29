@@ -13,7 +13,7 @@ pub const GAP: f32 = 8.0;
 const MARGIN: f32 = 8.0;
 /// How high the strip is that is kept free for the bar.
 pub fn strip(st: &State) -> f32 {
-    st.cfg.bar.distance + bar::PILL_H + 4.0
+    st.cfg.bar.distance + bar::PILL_H + if st.cfg.bar.compact { 0.0 } else { 4.0 }
 }
 
 /// Are there apps the bar of a screen has no room for?
@@ -23,14 +23,14 @@ pub fn more_apps(st: &State, sh: &Shared, mut ctx: Ctx) -> bool {
 }
 /// How far the islands move towards the edge to lie in the middle of the strip, when that is one piece of glass.
 pub fn sink(st: &State) -> f32 {
-    ((st.cfg.bar.distance - 4.0) / 2.0).round()
+    ((st.cfg.bar.distance - if st.cfg.bar.compact { 0.0 } else { 4.0 }) / 2.0).round()
 }
 
 /// Places in units of the interface, on a screen of `w`×`h` such units, from left to right. Fills in `ctx.apps`.
 /// `grown`: an island that has turned into a panel of that size; the others make room for it.
 pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
     let bar = &st.cfg.bar;
-    let margin = bar.distance;
+    let margin = if bar.compact { 6.0 } else { bar.distance };
     let order: Vec<_> = st.islands_on(ctx.monitor).collect();
     let at = |i: Island| order.iter().position(|o| *o == i).unwrap_or(0);
     let from_pill = |i: Island| at(i).abs_diff(at(Island::Pill));
@@ -41,8 +41,8 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let n = st.tasks_on(ctx.monitor).len();
     loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + GAP).sum();
-        let (least, room) = (10.0 + bar::SLOT, ctx.w - margin * 2.0 - others);
-        ctx.apps = fit_apps(n, bar::SLOT, least, room);
+        let (least, room) = (bar::leading(st, *ctx), ctx.w - margin * 2.0 - others);
+        ctx.apps = fit_apps(n, bar::slot(st), least, room);
         if ctx.apps >= n.min(4) && room >= least {
             break;
         }
@@ -71,6 +71,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         };
         placed = grow(&placed, i, s.0, hold, ctx.w, GAP, margin);
     }
+    let margin = bar.distance;
     let bottom = st.cfg.bar.edge == Edge::Bottom;
     let line = if bottom { ctx.h - margin - bar::PILL_H / 2.0 } else { margin + bar::PILL_H / 2.0 };
     let place = |p: Placed<Island>| {

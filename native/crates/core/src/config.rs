@@ -277,6 +277,8 @@ pub struct Look {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Bar {
+    /// The compact Windows layout includes Search, Task View and the notification area.
+    pub compact: bool,
     pub edge: Edge,
     /// The islands in the middle, and those at the two ends of the screen, each from left to right. None is there twice.
     pub order: Vec<Island>,
@@ -441,7 +443,7 @@ impl Bar {
     }
     /// The islands of the beginning in their places. What was pinned to the bar stays pinned.
     pub fn reset_layout(&mut self) {
-        let new = Bar::default();
+        let new = if self.compact { Config::desktop().bar } else { Bar::default() };
         (self.left, self.order, self.right) = (new.left, new.order, new.right);
         self.place_tray();
         for s in self.screens.values_mut() {
@@ -684,6 +686,7 @@ impl Default for Bar {
     fn default() -> Self {
         use Island::*;
         Self {
+            compact: false,
             edge: Edge::Bottom,
             order: vec![Disk, Memory, Cpu, Status, Pill, Apps, Ai],
             left: vec![],
@@ -862,8 +865,28 @@ impl Config {
         }
         Some(Config::parse(&t.to_string()))
     }
+    /// Preserve the upstream presets for imported settings and the Middle layout.
+    pub fn desktop() -> Self {
+        let mut c = Self::default();
+        c.look.theme = Theme::Dark;
+        c.look.tint = 0.95;
+        c.look.accent = "#e2b2ed".into();
+        c.bar.left = vec![Island::Apps];
+        c.bar.order = vec![Island::Pill];
+        c.bar.right = vec![Island::Status];
+        c.bar.compact = true;
+        c.bar.backing = Backing::Always;
+        c.bar.distance = 0.0;
+        c.bar.floating_panels = true;
+        c.bar.icon_size = 24.0;
+        c.bar.peek = true;
+        c.status.date = DateShows::Windows;
+        c.status.keyboard = Shows::Always;
+        c.status.two_lines = true;
+        c
+    }
     pub fn load(path: &Path) -> Config {
-        let Some(t) = crate::store::read(path) else { return Config::default() };
+        let Some(t) = crate::store::read(path) else { return Config::desktop() };
         if t.parse::<toml::Table>().is_err() {
             // A slip made by hand would otherwise be lost for good with the next change.
             let _ = std::fs::copy(path, path.with_extension("broken.toml"));

@@ -168,6 +168,22 @@ impl App {
                 self.close(false);
                 wins::activate(h);
             }
+            Act::TaskView => {
+                self.close(false);
+                if !smooth_platform::keys::system_view(false) {
+                    self.open_switcher();
+                }
+            }
+            Act::TrayOverflow => {
+                if self.run.trial || !self.st.cfg.general.replace_taskbar {
+                    self.close(false);
+                    if smooth_platform::keys::system_view(true) {
+                        return;
+                    }
+                }
+                self.open(What::Quick(Quick::Main), Some(at.monitor), Some(at.from));
+                self.focus_tray = true;
+            }
             Act::ShowDesktop => self.show_desktop(),
             Act::CloseWindow(h) => {
                 wins::close(h);

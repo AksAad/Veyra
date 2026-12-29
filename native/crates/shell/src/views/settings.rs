@@ -428,7 +428,17 @@ fn bar(l: &mut List) {
         l.toggle(tr("Thin line while hidden"), tr("Shows where the bar comes out, and turns amber when a program wants you"), cfg.bar.line, |c| c.bar.line ^= true);
     }
     l.section(tr("Layout"));
-    let layout = |to: Layout| -> Change { Rc::new(move |c: &mut Config| c.bar.arrange(to)) };
+    let layout = |to: Layout| -> Change {
+        Rc::new(move |c: &mut Config| {
+            let windows = to == Layout::Windows;
+            c.bar.arrange(to);
+            c.bar.compact = windows;
+            c.bar.distance = if windows { 0.0 } else { 8.0 };
+            c.bar.backing = if windows { Backing::Always } else { Backing::Off };
+            c.bar.floating_panels = windows;
+            c.status.two_lines = windows;
+        })
+    };
     let now = cfg.bar.layout();
     l.pick(tr("Islands"), "", &[(tr("Middle"), Layout::Middle), (tr("As in Windows"), Layout::Windows)].map(|(name, to)| (name, now == Some(to), layout(to))));
     l.pick(

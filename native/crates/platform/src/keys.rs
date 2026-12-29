@@ -385,6 +385,16 @@ fn mask_key() -> bool {
 fn press(v: VIRTUAL_KEY, up: bool) -> INPUT {
     INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: v, dwFlags: if up { KEYEVENTF_KEYUP } else { Default::default() }, dwExtraInfo: OURS, ..Default::default() } } }
 }
+/// Use Windows' own Task View or notification-area keyboard focus.
+pub fn system_view(tray: bool) -> bool {
+    let key = if tray { VK_B } else { VK_TAB };
+    unsafe {
+        if [VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN].iter().any(|k| GetAsyncKeyState(k.0 as i32) < 0) {
+            return false;
+        }
+        SendInput(&[press(VK_LWIN, false), press(key, false), press(key, true), press(VK_LWIN, true)], size_of::<INPUT>() as i32) == 4
+    }
+}
 /// Press Ctrl+V for the user.
 pub fn paste() {
     unsafe {

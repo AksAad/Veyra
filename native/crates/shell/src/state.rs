@@ -191,6 +191,8 @@ pub enum Act {
     EndTask(String),
     EndProcess(u32),
     Window(isize),
+    TaskView,
+    TrayOverflow,
     ShowDesktop,
     CloseWindow(isize),
     Media(os::media::Cmd),
@@ -766,7 +768,8 @@ impl State {
     /// The islands of a screen, from left to right.
     pub fn islands_on(&self, monitor: isize) -> impl Iterator<Item = Island> + '_ {
         let key = self.key(monitor);
-        self.cfg.bar.islands().filter(move |i| self.cfg.bar.is_on(*i, key))
+        let idle = self.cfg.bar.compact && matches!(self.pill(), Pill::Idle);
+        self.cfg.bar.islands().filter(move |i| !(idle && *i == Island::Pill) && self.cfg.bar.is_on(*i, key))
     }
     /// The app buttons of one screen.
     pub fn tasks_on(&self, monitor: isize) -> Vec<Task> {

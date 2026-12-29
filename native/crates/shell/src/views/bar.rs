@@ -5,7 +5,7 @@ use smooth_compose::painter::Shared;
 use smooth_compose::Align;
 use smooth_core::agents::Phase;
 use smooth_core::bluetooth::{rings, DeviceKind};
-use smooth_core::color::{Color, Palette};
+use smooth_core::color::{rgb, Color, Palette};
 use smooth_core::config::{Ai, Count, Detail, DiskShows, Edge, Island, Percentage, Status, Symbol};
 use smooth_core::date::{countdown, minutes, Date};
 use smooth_core::feeds::Sky;
@@ -346,6 +346,14 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         Island::ShowDesktop => return f.add(H, |ui, r| ui.p.icon(g::SCREEN, r, 18.0, c.text)),
         Island::Status => {
             f.gap(6.0);
+            if st.cfg.bar.compact {
+                f.add(30.0, |ui, r| {
+                    ui.p.icon(if st.cfg.bar.edge == Edge::Top { g::DOWN } else { g::UP }, r, 12.0, c.text);
+                    let s = ui.spot(r, tr("In the background"), 4.0, Act::TrayOverflow);
+                    s.alt = Act::Open(What::Quick(Quick::Tray));
+                    s.tip = Some(tr("Tray icons").into());
+                });
+            }
             let chunk = |f: &mut Flow, label: &str, detail: String, tip: Option<String>, act: Act, draw: &mut dyn FnMut(&mut Flow)| {
                 let from = f.x;
                 // The clickable area goes under what is drawn, so reserve it first.
@@ -354,7 +362,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 f.gap(9.0);
                 let r = rect(from, 4.0, f.x - from, f.h - 8.0);
                 if let Some(ui) = &mut f.ui {
-                    let s = ui.spot(r, label, 16.0, act);
+                    let s = ui.spot(r, label, if st.cfg.bar.compact { 4.0 } else { 16.0 }, act);
                     s.alt = Act::Open(What::Menu(Menu::Bar));
                     s.detail = detail;
                     s.tip = tip;
@@ -369,6 +377,16 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             }
             if let Some(l) = st.keyboard.layout() {
                 chunk(f, tr("Keyboard language"), l.name.clone(), Some(l.name.clone()), Act::Open(What::Menu(Menu::Keyboard)), &mut |f| {
+                    if st.cfg.bar.compact && !l.region.is_empty() {
+                        let short = if l.language.eq_ignore_ascii_case("en") { "ENG".to_string() } else { l.short.to_uppercase() };
+                        let name = st.keyboard.sign.unwrap_or(&short);
+                        let w = f.wide(name, 11.5, 400).max(25.0).ceil();
+                        f.add(w, |ui, r| {
+                            ui.center(name, rect(r.x, r.cy() - 16.0, r.w, 16.0), 11.5, 400, c.text);
+                            ui.center(&l.region, rect(r.x, r.cy(), r.w, 16.0), 11.5, 400, c.text);
+                        });
+                        return;
+                    }
                     // As wide as the widest of them, so that the clock stays where it is.
                     let widest = st.keyboard.layouts.iter().map(|l| l.short.as_str()).max_by(|a, b| f.wide(a, 12.5, 600).total_cmp(&f.wide(b, 12.5, 600)));
                     f.sized(st.keyboard.sign.unwrap_or(&l.short), widest.unwrap_or(""), 12.5, 600, c.dim);
@@ -404,7 +422,19 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                             (Symbol::Network, _) => f.icon(net_glyph(st), 15.0, if st.net.online { c.text } else { c.dim }),
                             (Symbol::Sound, _) => f.icon(volume_glyph(st), 15.0, if st.sound.muted { c.dim } else { c.text }),
                             (Symbol::Battery, Some(b)) => {
-                                f.icon(battery_glyph(b), 17.0, battery_color(b, &c, c.text));
+                                if st.cfg.bar.compact && !b.plugged {
+                                    f.add(21.0, |ui, r| {
+                                        let a = r.center(18.0, 10.0);
+                                        ui.p.stroke(a, 2.4, 1.1, c.text);
+                                        ui.p.fill(rect(a.right() + 1.4, a.cy() - 2.0, 1.2, 4.0), 0.6, c.dim);
+                                        let fill = 15.0 * (b.percent.min(100) as f32) / 100.0;
+                                        if fill > 0.0 {
+                                            ui.p.fill(rect(a.x + 1.5, a.y + 1.5, fill, 7.0), 1.0, battery_color(b, &c, if b.percent <= 40 { rgb(0xffdf40) } else { c.text }));
+                                        }
+                                    });
+                                } else {
+                                    f.icon(battery_glyph(b), 17.0, battery_color(b, &c, c.text));
+                                }
                                 let low = b.percent <= Status::LOW && !b.plugged;
                                 let number = match st.cfg.status.battery_percent {
                                     Percentage::Always => true,
@@ -435,6 +465,13 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     return f.text(&date, 13.0, 400, c.dim);
                 }
                 if st.cfg.status.two_lines && !date.is_empty() {
+                    if st.cfg.bar.compact {
+                        let w = f.wide(&date, 12.0, 400).max(f.wide(&like, 12.0, 400)).max(f.wide(&time, 12.0, 400)).ceil() + 2.0;
+                        return f.add(w, |ui, r| {
+                            ui.right(&time, rect(r.x, r.cy() - 16.0, r.w, 16.0), 12.0, 400, c.text);
+                            ui.right(&date, rect(r.x, r.cy(), r.w, 16.0), 12.0, 400, c.text);
+                        });
+                    }
                     let w = f.wide(&date, 11.0, 400).max(f.wide(&time, 12.5, 600)).max(f.wide(&like, 12.5, 600)).ceil() + 1.0;
                     return f.add(w, |ui, r| {
                         ui.center(&time, rect(r.x, r.cy() - 16.0, r.w, 17.0), 12.5, 600, c.text);
@@ -596,31 +633,89 @@ fn places(r: Rect, icon: f32, edge: Edge) -> (Rect, f32) {
     (rect(r.cx() - icon / 2.0, r.cy() - icon / 2.0 - up, icon, icon), dot)
 }
 
+pub fn slot(st: &State) -> f32 {
+    if st.cfg.bar.compact {
+        44.0
+    } else {
+        SLOT
+    }
+}
+fn search_width(ctx: Ctx) -> f32 {
+    if ctx.w < 560.0 {
+        0.0
+    } else if ctx.w < 850.0 {
+        44.0
+    } else {
+        108.0
+    }
+}
+pub fn leading(st: &State, ctx: Ctx) -> f32 {
+    10.0 + slot(st) + if st.cfg.bar.compact { search_width(ctx) + if ctx.w >= 640.0 { 44.0 } else { 0.0 } } else { 0.0 }
+}
+
+fn windows_buttons(f: &mut Flow, ctx: Ctx) {
+    let width = search_width(ctx);
+    if width > 0.0 {
+        f.add(width, |ui, r| {
+            let a = r.center(width - 8.0, 32.0);
+            ui.p.fill(a, 16.0, ui.c.card);
+            ui.p.icon(g::SEARCH, rect(a.x + if width > 44.0 { 14.0 } else { 6.0 }, a.y, 24.0, a.h), 14.0, ui.c.text);
+            if width > 44.0 {
+                ui.text(tr("Search"), rect(a.x + 42.0, a.y, a.w - 46.0, a.h), 12.0, 400, ui.c.text);
+            }
+            let s = ui.spot(a, tr("Search"), 16.0, Act::Open(What::Start));
+            s.alt = Act::Open(What::Menu(Menu::Bar));
+        });
+    }
+    if ctx.w >= 640.0 {
+        f.add(44.0, |ui, r| {
+            let a = r.center(40.0, 40.0);
+            ui.p.fill(rect(a.cx() - 6.0, a.cy() - 11.0, 18.0, 16.0), 1.5, ui.c.text);
+            ui.p.fill(rect(a.cx() - 12.0, a.cy() - 5.0, 18.0, 16.0), 1.5, if ui.c.dark { rgb(0x858585) } else { rgb(0xb0b0b0) });
+            let s = ui.spot(a, "Task View", 4.0, Act::TaskView);
+            s.tip = Some("Task View".into());
+            s.alt = Act::Open(What::Widget(Island::Apps));
+        });
+    }
+}
+
 fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let c = f.c;
     let icon = st.cfg.bar.icon_size;
+    let compact = st.cfg.bar.compact;
     f.gap(5.0);
-    f.add(SLOT, |ui, r| {
-        let a = r.center(36.0, 32.0);
+    f.add(slot(st), |ui, r| {
+        let a = if compact { r.center(40.0, 40.0) } else { r.center(36.0, 32.0) };
         ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw: Drawn::Mark, magnify: true });
-        let s = ui.spot(a, tr("Start"), 11.0, Act::Toggle(What::Start));
+        let s = ui.spot(a, tr("Start"), 4.0, Act::Toggle(What::Start));
         s.alt = Act::Open(What::Menu(Menu::Power));
         s.pic = Some(START.into());
     });
+    if compact {
+        windows_buttons(f, ctx);
+    }
     let tasks = st.tasks_on(ctx.monitor);
     let n = tasks.len().min(ctx.apps);
     for t in &tasks[..n] {
-        f.add(SLOT, |ui, r| {
+        f.add(slot(st), |ui, r| {
             let name = st.app_name(&t.id);
             let on = t.windows.contains(&st.active);
             let alert = st.alert(t);
             let open = if t.windows.is_empty() { String::new() } else { format!(", {}", plural(t.windows.len() as u64, "window", "windows")) };
-            let s = ui.spot(r.center(38.0, 34.0), &format!("{name}{open}"), 11.0, Act::App(t.id.clone()));
+            let a = if compact { r.center(40.0, 40.0) } else { r.center(38.0, 34.0) };
+            if compact && on {
+                ui.p.fill(a, 4.0, c.card);
+                ui.p.stroke(a, 4.0, 0.8, c.line);
+            }
+            let s = ui.spot(a, &format!("{name}{open}"), if compact { 4.0 } else { 11.0 }, Act::App(t.id.clone()));
             s.alt = Act::Open(What::Menu(Menu::App(t.id.clone())));
             s.tip = st.cfg.bar.labels.then(|| name.clone());
             s.drag = Some(t.id.clone());
             s.pic = s.drag.clone();
-            let (icon, dot) = places(r, icon, st.cfg.bar.edge);
+            let (icon, mut dot) = places(r, icon, st.cfg.bar.edge);
+            if compact {
+                dot += if st.cfg.bar.edge == Edge::Bottom { 2.0 } else { -2.0 };
+            }
             let draw = match st.app_icon(&t.id) {
                 Some(b) => Drawn::Icon(b, 1.0),
                 None => Drawn::Letter(name),
@@ -646,7 +741,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
         });
     }
     if n < tasks.len() {
-        f.add(SLOT, |ui, r| {
+        f.add(slot(st), |ui, r| {
             let alert = tasks[n..].iter().any(|t| st.alert(t));
             ui.p.icon(g::MORE, r, 16.0, if alert { c.warn } else { c.dim });
             ui.spot(r.center(36.0, 32.0), tr("More apps"), 11.0, Act::Toggle(What::Widget(Island::Apps)));

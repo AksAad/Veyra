@@ -448,12 +448,12 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
         Drawn::Icon(b, o) => p.image_fit(b, r, *o),
         Drawn::Letter(n) => letter(p, c, n, r),
         Drawn::Dot(col) => p.fill(r, r.h / 2.0, *col),
-        // Four drops around a point.
+        // Windows launch mark.
         Drawn::Mark => {
-            for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
-                let s = r.h * 0.285;
-                let q = rect(r.cx() + if dx < 0.0 { -s - 1.0 } else { 1.0 }, r.cy() + if dy < 0.0 { -s - 1.0 } else { 1.0 }, s, s);
-                p.fill(q, s * 0.38, if dx * dy > 0.0 { c.accent } else { c.accent.mix(c.text, 0.55) });
+            let s = (r.h - 1.25) / 2.0;
+            for (i, hex) in [0x6be6ff, 0x48c8ff, 0x22aff3, 0x078cf0].into_iter().enumerate() {
+                let q = rect(r.x + (i % 2) as f32 * (s + 1.25), r.y + (i / 2) as f32 * (s + 1.25), s, s);
+                p.fill(q, 0.7, smooth_core::color::rgb(hex));
             }
         }
     }
