@@ -1,0 +1,16 @@
+# VEYRA Native
+
+This directory is a modified distribution of [Smooth by Smooth contributors](https://github.com/fursonek/smooth/tree/bbcdaf1a2dc7febc5678e9939f3511c590cc67dc). The workspace version is 0.6.1. The upstream revision also contains changes planned for 0.7.0. Its [design notes](docs/DESIGN.md) and [changelog](CHANGELOG.md) describe the original software.
+
+Smooth contributors retain copyright in their work. VEYRA Native as a whole is licensed under [GPL-3.0-only](LICENSE). The individual motion, shapes and compose manifests retain their upstream dual licenses. The repository root MIT license covers the separate original VEYRA implementation and Modules. It does not cover this derivative.
+
+## Modifications by VEYRA contributors on 2026-12-29
+
+- Imported the six crates and locked dependencies from the revision above. Isolated executable name, data directory, window classes, mutex, Windows installation, configuration export, CLI, test environment and update repository.
+- Made no arguments equivalent to `--try`. Explicit `--replace` selects the upstream integration path. Recovery and update restarts preserve that choice. Preview failure skips changes to Explorer. Startup and installation shortcuts default to preview.
+- Made clipboard history, notification access, usage sources and automatic update checks opt-in. These remain available under Settings.
+- See the git history for individual changes. The corresponding source and build scripts are provided in the tagged repository alongside the binary release.
+
+## Build from source
+
+Use stable x64 MSVC Rust, the Windows SDK and Visual Studio C++ Build Tools. From this directory run `cargo build --locked --release -p smooth-shell`. Run `target\release\veyra.exe --try`. Use `cargo test --locked --workspace --profile fast` on an interactive Windows desktop for the normal suite. Some hardware-specific tests are ignored by upstream. Do not run the full set of ignored tests on a working desktop.
