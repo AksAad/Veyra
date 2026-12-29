@@ -1,13 +1,13 @@
 # VEYRA Native
 
-This directory is a modified distribution of [Smooth by Smooth contributors](https://github.com/fursonek/smooth/tree/bbcdaf1a2dc7febc5678e9939f3511c590cc67dc). The workspace version is 0.6.1. The upstream revision also contains changes planned for 0.7.0. Its [design notes](docs/DESIGN.md) and [changelog](CHANGELOG.md) describe the original software.
+This directory is a modified distribution of [Smooth by Smooth contributors](https://github.com/fursonek/smooth/tree/bbcdaf1a2dc7febc5678e9939f3511c590cc67dc). The VEYRA workspace version is 0.6.2. The upstream revision also contains changes planned for 0.7.0. Its [design notes](docs/DESIGN.md) and [changelog](CHANGELOG.md) describe the original software.
 
 Smooth contributors retain copyright in their work. VEYRA Native as a whole is licensed under [GPL-3.0-only](LICENSE). The individual motion, shapes and compose manifests retain their upstream dual licenses. The repository root MIT license covers the separate original VEYRA implementation and Modules. It does not cover this derivative.
 
 ## Modifications by VEYRA contributors on 2026-12-29
 
 - Imported the six crates and locked dependencies from the revision above. Isolated executable name, data directory, window classes, mutex, Windows installation, configuration export, CLI, test environment and update repository.
-- Made no arguments equivalent to `--try`. Explicit `--replace` selects the upstream integration path. Recovery and update restarts preserve that choice. Preview failure skips changes to Explorer. Startup and installation shortcuts default to preview.
+- Made replacement the default in 0.6.2. Added explicit preview via `--try`, per-user removal via Uninstall Veyra.exe, restoration of custom opacity and visibility, watcher launch error handling, and checks for installation and crash recovery.
 - Made clipboard history, notification access, usage sources and automatic update checks opt-in. These remain available under Settings.
 - Added the continuous desktop layout with left-aligned apps, Search and Task View, the Explorer tray action, battery and language indicators, stacked time and date, and an idle center that clears when contextual content ends. Added a compositor spring for the dock, preview linking, shared panel styling, a Customize tile, first-run text and native checks.
 - See the git history for individual changes. The corresponding source and build scripts are provided in the tagged repository alongside the binary release.

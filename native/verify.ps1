@@ -1,42 +1,26 @@
 # Run from the native directory in a fresh PowerShell 7 process on an English Windows desktop.
-param([ValidateSet('fast','release')][string]$Profile = 'fast')
+param([ValidateSet('fast','release')][string]$Profile = 'fast', [switch]$Replace, [switch]$Crash)
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient
-Add-Type -AssemblyName UIAutomationTypes
-Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-[StructLayout(LayoutKind.Sequential)] public struct ProbePoint { public int X; public int Y; }
-public static class VeyraTest {
-    [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent,IntPtr after,string cls,IntPtr title);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, IntPtr title);
-    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
-    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
-    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
-    [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr h, ref ProbePoint p);
-    [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
-}
-'@
-$prior = [VeyraTest]::SetThreadDpiAwarenessContext([IntPtr]::new(-4))
-$tray = [IntPtr]::Zero
-do {
-    $tray = [VeyraTest]::FindWindowEx(0,$tray,'Shell_TrayWnd',0)
-    if($tray.ToInt64() -eq 0){throw 'Explorer taskbar missing'}
-    [uint32] $trayOwner = 0
-    [void][VeyraTest]::GetWindowThreadProcessId($tray,[ref]$trayOwner)
-} until ((Get-Process -Id $trayOwner).ProcessName -eq 'explorer')
-$visible = [VeyraTest]::IsWindowVisible($tray)
+. "$PSScriptRoot/desktop-probe.ps1"
+if ($Crash -and !$Replace){throw 'Crash check requires replacement'}
 $exe = (Resolve-Path "target/$Profile/veyra.exe").Path
 if(Get-Process veyra,smooth -ErrorAction SilentlyContinue){throw 'Another shell is running'}
 $env:VEYRA_NATIVE_TEST = '1'
 $env:VEYRA_NATIVE_HOME = (New-Item -ItemType Directory -Path ("target/smoke-"+[guid]::NewGuid())).FullName
-$p = Start-Process -FilePath $exe -WindowStyle Hidden -PassThru
+$options = @{ FilePath=$exe; WindowStyle='Hidden'; PassThru=$true }
+if (!$Replace) { $options.ArgumentList='--try' }
+$p = Start-Process @options
 try {
     Start-Sleep 7
     $h = [VeyraTest]::FindWindow('VeyraNativeShell',0)
     [uint32] $owner = 0
     [void][VeyraTest]::GetWindowThreadProcessId($h,[ref]$owner)
     if($owner -ne $p.Id){throw 'Test shell window missing'}
+    if ($Replace) {
+        $active=[VeyraTest]::State($tray)
+        "Explorer state during $active"
+        if (!(Test-Path "$env:VEYRA_NATIVE_HOME/taskbar.txt") -or $active -notmatch '/0$|/False/'){throw 'Replacement did not cover Explorer'}
+    }
     $ui = [System.Windows.Automation.AutomationElement]::FromHandle($h)
     function Find-VeyraNode([string]$match) {
         for($n=0;$n -lt 22;$n++){
@@ -50,7 +34,12 @@ try {
     }
     function Invoke-VeyraButton([string]$regex) {
         $b = Find-VeyraNode $regex
-        $b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        if ($regex -in '^Whole month$','^Volume mixer$') {
+            $b.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
+        } else {
+            $b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        }
+        "Invoked $regex"
         Start-Sleep -Milliseconds 850
     }
     function Assert-VeyraControl([string]$regex) {
@@ -75,34 +64,110 @@ try {
     Assert-VeyraControl '^Search$'
     Assert-VeyraControl '^Task View$'
     Assert-VeyraControl '^In the background$'
-    $button = Find-VeyraNode '^Explorer(,|$)|^File Explorer(,|$)'
+    # Ask only for the existence of a preview, never log app or window titles.
+    $button = Find-VeyraNode ', [0-9]+ windows?$'
     $b = $button.Current.BoundingRectangle
     $pt = [ProbePoint]@{X=[int]($b.Left+$b.Width/2);Y=[int]($b.Top+$b.Height/2)}
     if([VeyraTest]::ScreenToClient($h,[ref]$pt)){
         [void][VeyraTest]::PostMessage($h,512,0,($pt.X -bor ($pt.Y -shl 16)))
-        Start-Sleep -Milliseconds 800
+        Start-Sleep -Milliseconds 1000
+        Assert-VeyraControl '^Close .+'
         [void][VeyraTest]::PostMessage($h,675,0,0)
-        Start-Sleep -Milliseconds 400
-    }
+        Start-Sleep -Milliseconds 650
+        Send-VeyraEscape
+        $b=(Find-VeyraNode '^Explorer(,|$)|^File Explorer(,|$)').Current.BoundingRectangle
+        $pt=[ProbePoint]@{X=[int]($b.Left+$b.Width/2);Y=[int]($b.Top+$b.Height/2)}
+        if(![VeyraTest]::ScreenToClient($h,[ref]$pt)){throw 'Missing client'}
+        $xy=($pt.X -bor ($pt.Y -shl 16))
+        [void][VeyraTest]::PostMessage($h,512,0,$xy)
+        Start-Sleep -Milliseconds 70
+        [void][VeyraTest]::PostMessage($h,516,2,$xy)
+        Start-Sleep -Milliseconds 70
+        [void][VeyraTest]::PostMessage($h,517,0,$xy)
+        Start-Sleep -Milliseconds 550
+        Assert-VeyraControl '^(Unpin from|Pin to) the bar$'
+        Send-VeyraEscape
+    } else {throw 'Cannot address running app'}
     Assert-VeyraPanel '^Start$' '^Search apps'
     Send-VeyraEscape
     Assert-VeyraPanel '^Search$' '^Search apps'
+    foreach($ch in "notepad".ToCharArray()){[void][VeyraTest]::PostMessage($h,258,[int]$ch,0)}
+    Start-Sleep -Milliseconds 850
+    Assert-VeyraControl '^Notepad\. '
+    Send-VeyraEscape
     Send-VeyraEscape
     Assert-VeyraPanel '^Home(,|$)' '^Timer 5 min'
+    Invoke-VeyraButton '^To do$'
+    Assert-VeyraControl '^Add a to-do$'
+    Invoke-VeyraButton '^Stash$'
+    Assert-VeyraControl '^Privacy$'
+    Invoke-VeyraButton '^Timer 5 min$'
+    Invoke-VeyraButton '^Pause$'
+    Invoke-VeyraButton '^Resume$'
+    Invoke-VeyraButton '^End$'
+    Assert-VeyraControl '^Timer 5 min$'
+    Invoke-VeyraButton '^Whole month$'
+    Invoke-VeyraButton '^Later$'
+    Invoke-VeyraButton '^Today$'
+    Invoke-VeyraButton '^Whole month$'
     Send-VeyraEscape
+    if($Replace) {
+        Assert-VeyraPanel '^In the background$' '^Volume'
+        Send-VeyraEscape
+    }
     Assert-VeyraPanel '^Quick settings(,|$)' '^Volume'
+    Invoke-VeyraButton '^Volume mixer$'
+    Invoke-VeyraButton '^Volume mixer$'
+    foreach($name in 'Sound','Power','Bluetooth','(Wi-Fi|Network)'){
+        $label="^$name`: more$"
+        try { $null=Find-VeyraNode $label } catch {
+            if($name -in 'Sound','Power'){throw}
+            "Unavailable $name"
+            continue
+        }
+        Invoke-VeyraButton $label
+        Invoke-VeyraButton '^Back$'
+    }
     Invoke-VeyraButton '^Customize$'
     Assert-VeyraControl '^Tint'
+    function Get-VeyraTab([string]$name) {
+        $items = $ui.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
+        foreach($i in $items) {
+            if ($i.Current.Name -eq $name -and $i.Current.ControlType -eq [Windows.Automation.ControlType]::RadioButton) {return $i}
+        }
+        throw "Missing settings tab $name"
+    }
+    foreach($tab in 'General','Bar','Islands','Apps and windows','Home panel','Quick settings','Start and search','Notifications','Shortcuts','AI limits','Weather and accounts','Privacy','About','Appearance'){
+        (Get-VeyraTab $tab).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 700
+        if (!(Get-VeyraTab $tab).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected){throw "Failed to select $tab"}
+        "Selected $tab"
+    }
     Send-VeyraEscape
     $p.Refresh()
     if($p.HasExited -or !$p.Responding){throw 'Preview stopped responding'}
+    if ($Crash) {
+        if ($p.Path -ne $exe -or $p.Id -ne $owner) {throw 'Unexpected desktop process'}
+        $p.Kill()
+        if (!$p.WaitForExit(4000)){throw 'Test process did not exit'}
+        Start-Sleep 4
+        "Forced test exit, checked guard"
+    }
 } finally {
     if(!$p.HasExited){
         Start-Process -FilePath $exe -ArgumentList '--quit' -WindowStyle Hidden -Wait
         if (!$p.WaitForExit(12000)) {throw 'Slow exit'}
     }
+    if($Replace){
+        Start-Sleep 3
+        if(Test-Path "$env:VEYRA_NATIVE_HOME/taskbar.txt"){
+            Start-Process -FilePath $exe -ArgumentList '--restore' -WindowStyle Hidden -Wait
+            throw 'Recovery required manual restore'
+        }
+    }
     [void][VeyraTest]::SetThreadDpiAwarenessContext($prior)
 }
-if ($p.ExitCode -or (Test-Path "$env:VEYRA_NATIVE_HOME/crash.txt")){throw "Exit $($p.ExitCode)"}
-if ([VeyraTest]::IsWindowVisible($tray) -ne $visible){throw 'Explorer visibility changed'}
-'Exited cleanly with Explorer unchanged'
+if (($p.ExitCode -and !$Crash) -or (Test-Path "$env:VEYRA_NATIVE_HOME/crash.txt")){throw "Exit $($p.ExitCode)"}
+$after=[VeyraTest]::State($tray)
+if ($after -ne $baseline){throw "Explorer state changed from $baseline to $after"}
+"Restored Explorer state $after"

@@ -1,40 +1,43 @@
 VEYRA Native for Windows 11 x64
-0.6.1 Preview 1
+Version 0.6.2
 
-Extract this ZIP first. Double-click veyra.exe for preview mode (--try).
-The bar sits above Explorer. It leaves Windows shortcuts and the existing
-taskbar available. Close other copies of VEYRA before starting. For the
-clearest preview, avoid stacking multiple third-party bars on the same edge.
+Starting veyra.exe replaces the Windows taskbar for this session.
+Explorer stays running. To keep the Windows taskbar and shortcuts, use
+.\veyra.exe --try from a PowerShell window in the extracted folder.
 
-Start opens installed apps. Search focuses the same launcher's search field.
-Task View requests Windows Task View. Hover over an app to enlarge it and
-preview its windows. Right-click an app for pin and window actions.
+Installation
+Extract the ZIP first. Choose Settings > General > Install in Veyra or run
+.\veyra.exe --install in PowerShell. This adds Veyra Native and Uninstall
+Veyra to Start, registers the app for your account and starts the shell.
+Start with Windows is a separate option. The binaries are unsigned.
 
-Click the clock for Home, timers, agenda and Stash. Click volume or Wi-Fi
-for Quick Settings. Choose Customize there to change the appearance.
-The settings gear in Home opens the full settings window. Open Bar to
-change the layout and add monitors, media, usage or other widgets.
-The arrow requests Explorer's hidden icons in preview on supported English
-Windows builds. Other builds can fall back to Windows tray keyboard focus.
-
-Privacy
-Settings and local data live in %LOCALAPPDATA%\Veyra Native. This version
-has separate storage from Classic and Smooth. Clipboard history, reading
-notifications, usage sources and automatic updates start off. History can
-contain sensitive data. Local files including stash.json, tasks, screen
-time and configuration are not an encrypted vault. Open Privacy to review
-what you save. Optional feeds and update checks contact their providers.
+Open Start to browse apps or type in Search. Use Task View for Windows
+desktops. Hover an app for its window previews. Right-click for actions.
+The clock opens Home, timers, agenda and Stash. Select volume or Wi-Fi
+for Quick Settings. Choose Customize to change the appearance.
+The Home gear opens the full settings window.
 
 Exit and recovery
-Run veyra.exe --quit to close. The explicit --replace option enables the
-upstream Explorer and shortcut integration. It can hide the Windows taskbar.
-This mode has not been validated on this desktop. Keep --try for regular use.
-If recovery is needed after replacement, run veyra.exe --quit followed by
-veyra.exe --restore. Do not run competing replacement shells together.
+Choose Quit or run .\veyra.exe --quit to return to Windows.
+If the taskbar does not return, run .\veyra.exe --restore. This asks
+Veyra to exit and restores Explorer from the saved taskbar state.
+For an installed copy, press Ctrl+Shift+Esc, choose Run new task and enter
+"%LOCALAPPDATA%\Programs\Veyra Native\veyra.exe" --restore
 
-The build is unsigned. Optional --install and --uninstall affect this
-Windows account. See NOTICE.md, TESTING.md and LICENSE for details.
-This GPL-3.0-only build derives from Smooth by Smooth contributors.
-Corresponding source, build instructions and scripts are provided at
-https://github.com/AksAad/Veyra/tree/v0.6.1-preview.1/native
-https://github.com/AksAad/Veyra/archive/refs/tags/v0.6.1-preview.1.zip
+Removal
+Search Start for Uninstall Veyra, choose Uninstall under Windows Installed
+apps or run "%LOCALAPPDATA%\Programs\Veyra Native\Uninstall Veyra.exe".
+Confirm Yes to return to Windows and remove the installed copy, shortcuts
+and Veyra startup entry. Settings, lists and notes are kept.
+Files you extracted from the ZIP stay where you put them.
+
+Privacy
+Data lives in %LOCALAPPDATA%\Veyra Native. Clipboard history, notification
+access, usage sources and automatic updates start off. Local history is
+unencrypted. Choose Privacy to review what you save. Optional feeds and
+update checks contact their providers. Avoid competing taskbar replacements.
+
+See NOTICE.md, TESTING.md and LICENSE for details. This GPL-3.0-only build
+derives from Smooth by Smooth contributors. Source and build scripts
+https://github.com/AksAad/Veyra/tree/v0.6.2/native
+https://github.com/AksAad/Veyra/archive/refs/tags/v0.6.2.zip

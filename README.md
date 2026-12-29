@@ -2,13 +2,19 @@
 
 A Windows 11 taskbar and desktop shell written in Rust. The compact layout has a left-aligned launcher and apps, live window previews, a contextual center and a right-aligned notification area. It uses Win32, DirectWrite, Direct2D, Windows Composition and DWM. No browser engine or administrator access is required.
 
-**[Download VEYRA Native for Windows x64](https://github.com/AksAad/Veyra/releases/download/v0.6.1-preview.1/Veyra-0.6.1-preview.1-windows-x64.zip)** · [Release notes](https://github.com/AksAad/Veyra/releases/tag/v0.6.1-preview.1) · [SHA-256](https://github.com/AksAad/Veyra/releases/download/v0.6.1-preview.1/SHA256SUMS.txt)
+**[Download VEYRA Native for Windows x64](https://github.com/AksAad/Veyra/releases/download/v0.6.2/Veyra-0.6.2-windows-x64.zip)** · [Release notes](https://github.com/AksAad/Veyra/releases/tag/v0.6.2) · [SHA-256](https://github.com/AksAad/Veyra/releases/download/v0.6.2/SHA256SUMS.txt)
 
 ![Compact taskbar rendered at 125%](native/screens/bar.png)
 
-## Start in preview
+## Install or run
 
-Extract the ZIP and double-click `veyra.exe`. The default is **`--try`**. It leaves Explorer visible and keeps Windows keyboard shortcuts intact. Run `veyra.exe --quit` to close the preview. The download is unsigned. See [first steps, privacy and recovery](native/START-HERE.txt) before enabling deeper integration.
+**Opening `veyra.exe` now replaces the Windows taskbar until you quit.** Explorer keeps running. Use `veyra.exe --try` for a side-by-side preview. This Windows x64 release is unsigned.
+
+1. Extract the ZIP. Run `.\veyra.exe --install` in that folder, or open VEYRA and choose Settings → General → Install. It installs for your Windows account and starts immediately. Start with Windows is optional.
+2. To stop and return to Windows, run `veyra.exe --restore`. For an installed copy, use `& "$env:LOCALAPPDATA\Programs\Veyra Native\veyra.exe" --restore` in PowerShell.
+3. To remove it, search Start for **Uninstall Veyra**, or run `%LOCALAPPDATA%\Programs\Veyra Native\Uninstall Veyra.exe`. Choose Yes to restore Windows and remove the installed programs and shortcuts. Your settings and notes stay on disk.
+
+See [first steps, privacy and recovery](native/START-HERE.txt).
 
 | Control | How to use it |
 | --- | --- |
@@ -34,7 +40,7 @@ These are deterministic examples rendered by the native program with sample data
 The [Smooth source baseline](https://github.com/fursonek/smooth/tree/bbcdaf1a2dc7febc5678e9939f3511c590cc67dc) supplies the shell, platform integrations, motion, composition, shapes and core crates. [Commit 31a2ef7](https://github.com/AksAad/Veyra/commit/31a2ef7) records that port before the visual changes. See [upstream architecture](native/docs/DESIGN.md), [changes and licensing](native/NOTICE.md) and [upstream releases](https://github.com/fursonek/smooth/releases).
 
 - Native stores data under `%LOCALAPPDATA%\Veyra Native`. Clipboard history, notification access, AI usage sources and automatic update checks start off. Local files can contain sensitive information. See [storage details](native/START-HERE.txt).
-- Native tray hosting, global Windows-key routing and Explorer replacement require the explicit `--replace` launch path and the corresponding preferences. Replacement is experimental and unverified here. Avoid combining it with other replacement shells.
+- Native tray hosting and shortcut routing follow your settings in replacement mode. Avoid running another taskbar replacement at the same time.
 - **[Classic](CLASSIC.md)** is the original separate Rust shell with workspace presets, launcher commands and the encrypted journal. [Modules](docs/MODULES.md) works independently. Its optional profile and timer link currently uses Classic. Keep the two shells separate. They use different data formats.
 
 ## Build and test
@@ -43,12 +49,12 @@ Use current stable x64 MSVC Rust, the Windows SDK and Visual Studio C++ Build To
 
 ```powershell
 Set-Location native
-cargo run --locked --profile fast -p smooth-shell -- --try
+cargo run --locked --profile fast -p smooth-shell
 cargo test --workspace --locked --profile fast -- --test-threads=1
 cargo build --release --locked -p smooth-shell
 ./verify.ps1 -Profile release
 ```
 
-Quit the running preview before the live test. Run `./scripts/package.ps1` from the repository root to test and package Native, Classic and Modules separately. Root-level `cargo run` builds Classic.
+Quit the running shell before the live test. Run `./scripts/package.ps1` from the repository root to test and package Native, Classic and Modules separately. Root-level `cargo run` builds Classic.
 
-The Native distribution is [GPL-3.0-only](native/LICENSE). The [root MIT license](LICENSE) applies to Classic and Modules. [Source archive for this release](https://github.com/AksAad/Veyra/archive/refs/tags/v0.6.1-preview.1.zip).
+The Native distribution is [GPL-3.0-only](native/LICENSE). The [root MIT license](LICENSE) applies to Classic and Modules. [Source archive for this release](https://github.com/AksAad/Veyra/archive/refs/tags/v0.6.2.zip).

@@ -39,7 +39,7 @@ try {
         "Veyra-Classic-$version-preview.3-windows-x64.zip" = @('target/release/veyra.exe','docs/START-HERE.txt')
         "Veyra-Modules-$version-preview.3-windows-x64.zip" = @('target/release/veyra-modules.exe')
     }
-    $nativeName = "Veyra-$native-preview.1-windows-x64.zip"
+    $nativeName = "Veyra-$native-windows-x64.zip"
     $packages[$nativeName] = @('native/target/release/veyra.exe','native/START-HERE.txt','native/NOTICE.md',
         'native/LICENSE','native/TESTING.md','native/crates/compose/LICENSE-APACHE','native/crates/compose/LICENSE-MIT')
     $sums = foreach ($name in $packages.Keys) {
@@ -49,6 +49,9 @@ try {
         $hash = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
         "$hash  $name"
     }
+    # Native's update reader verifies the standalone asset against GitHub's SHA-256.
+    Copy-Item -LiteralPath 'native/target/release/veyra.exe' -Destination 'dist/veyra.exe' -Force
+    $sums += (Get-FileHash 'dist/veyra.exe').Hash.ToLowerInvariant() + '  veyra.exe'
     $sums | Set-Content -Encoding ASCII dist/SHA256SUMS.txt
     Get-Content dist/SHA256SUMS.txt
 } finally {
