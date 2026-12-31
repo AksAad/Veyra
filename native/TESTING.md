@@ -1,10 +1,16 @@
-# Native 0.6.2 checks
+# Native 0.6.3 checks
+
+## Dock, profile and image changes
+
+The 0.6.3 native suite passed 498 tests on Windows 11, with four opt-in tests excluded. It covers the hover size range, standard Chrome profile identifiers, shared-process windows, web app exclusions, screenshot reuse and preserving edits. The low-screen calendar test exposed a layout regression. Extra space now applies only to previews and tooltips.
+
+The desktop exposed five distinct Chrome icon files and one live profile. The multi-profile case uses controlled test data. Image tests use generated pixels and temporary files. They do not inspect personal clipboard contents. Earlier 0.6.2 checks below are retained for reference.
 
 ## Baseline
 
 The six-crate baseline came from Smooth revision [bbcdaf1](https://github.com/fursonek/smooth/tree/bbcdaf1a2dc7febc5678e9939f3511c590cc67dc). All 135 files under crates were compared before modification. After separating application identity, storage and startup behavior, 491 automated tests passed. Eleven views rendered successfully. The live preview remained responsive and quit cleanly. See [port commit](https://github.com/AksAad/Veyra/commit/31a2ef7).
 
-## Windows 11 x64
+## Windows 11 x64 on version 0.6.2
 
 The native suite passed 495 tests. Three more opt-in Windows tests passed during an installed session, covering Show Desktop and restore, the Run dialog, and game detection. The remaining upstream test needs T3 Code running in WSL. No WSL distribution was running.
 
@@ -15,7 +21,7 @@ The native suite passed 495 tests. Three more opt-in Windows tests passed during
 
 ## Reproduce
 
-Run from the native directory with stable MSVC Rust. Use a separate PowerShell 7 process for each desktop script. Close other copies of the shell. Desktop probes require an interactive English desktop, Explorer pinned, another window open and Notepad installed.
+Run from the native directory with stable MSVC Rust. Use a separate PowerShell 7 process for each desktop script. Close other copies of the shell before replacement and installation tests. Isolated preview checks select the test window by process ID. Desktop probes require an interactive English desktop, Explorer pinned, another window open and Notepad installed.
 
 ```powershell
 cargo test --locked --workspace --profile fast -- --test-threads=1

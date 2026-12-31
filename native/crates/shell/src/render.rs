@@ -551,6 +551,31 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect, scroll: f3
     });
     out
 }
+/// A neutral, repeatable background for documentation captures. This is only
+/// evaluated by --render. The desktop uses the person's actual wallpaper.
+fn dusk(w: u32, h: u32) -> Rc<Bitmap> {
+    let mut pixels = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        let v = y as f32 / h as f32;
+        for x in 0..w {
+            let u = x as f32 / w as f32;
+            let glow = |d: f32| (-d * d).exp();
+            let d = v * (h as f32 / w as f32).clamp(0.36, 1.1) + u * 0.32 + 0.10 * (u * 5.0 - 0.8).sin();
+            let fold = |z: f32| if z < 0.0 { 0.2 * glow(z * 18.0) } else { 0.75 * glow(z * 9.0) + 0.25 * glow(z * 150.0) };
+            let blue = fold(d - 0.305) * (1.0 - u * 0.65) + 0.46 * glow((d - 0.23) * 5.0);
+            let teal = fold(d - 0.475) * (0.55 + u * 0.4) + 0.35 * glow((u - 0.86) * 3.5);
+            let violet = fold(d - 0.93) * 0.65 + glow((d - 1.03) * 4.0) * 0.4;
+            let light = glow((d - 0.4) * 5.0) * glow((u - 0.61) * 5.0);
+            let rgb = [
+                9.0 + blue * 26.0 + teal * 8.0 + violet * 100.0 + light * 40.0,
+                16.0 + blue * 61.0 + teal * 121.0 + violet * 68.0 + light * 22.0,
+                28.0 + blue * 103.0 + teal * 107.0 + violet * 131.0 + light * 26.0,
+            ];
+            pixels.extend([rgb[2] as u8, rgb[1] as u8, rgb[0] as u8, 255]);
+        }
+    }
+    Bitmap::new(w, h, pixels)
+}
 fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32, scroll: f32) -> Result<(u32, u32, Vec<u8>)> {
     let sh = &gfx.shared;
     let mut ctx = Ctx { apps: 10, monitor: 1, w: 1050.0, h: 1080.0 };
@@ -565,7 +590,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32, scroll: f32) -> R
     let px = gfx.offscreen(pw, ph, scale, |p| {
         match st.desktops.get(&ctx.monitor) {
             Some(b) => p.image(b, p.area(), 0.0, 1.0),
-            None => p.fill_gradient(p.area(), 0.0, &[(0.0, rgb(0x3a4a7a)), (1.0, rgb(0xb0688c))], true),
+            None => p.image(&dusk(pw, ph), p.area(), 0.0, 1.0),
         }
         match list.first() {
             None => {

@@ -2,7 +2,7 @@
 
 A Windows 11 taskbar and desktop shell written in Rust. The compact layout has a left-aligned launcher and apps, live window previews, a contextual center and a right-aligned notification area. It uses Win32, DirectWrite, Direct2D, Windows Composition and DWM. No browser engine or administrator access is required.
 
-**[Download VEYRA Native for Windows x64](https://github.com/AksAad/Veyra/releases/download/v0.6.2/Veyra-0.6.2-windows-x64.zip)** · [Release notes](https://github.com/AksAad/Veyra/releases/tag/v0.6.2) · [SHA-256](https://github.com/AksAad/Veyra/releases/download/v0.6.2/SHA256SUMS.txt)
+**[Download VEYRA Native for Windows x64](https://github.com/AksAad/Veyra/releases/download/v0.6.3/Veyra-0.6.3-windows-x64.zip)** · [Release notes](https://github.com/AksAad/Veyra/releases/tag/v0.6.3) · [SHA-256](https://github.com/AksAad/Veyra/releases/download/v0.6.3/SHA256SUMS.txt)
 
 ![Compact taskbar rendered at 125%](native/screens/bar.png)
 
@@ -28,10 +28,23 @@ See [first steps, privacy and recovery](native/START-HERE.txt).
 
 An idle center stays clear. Timer, music and notification controls appear when relevant. The dock uses compositor springs and observes the Windows animation setting. Futura is used if available, with a Segoe UI Variable fallback. No font is bundled.
 
-| Start | Quick Settings |
+## Make the taskbar yours
+
+Open **Settings → Apps and windows**. Turn on **Magnify icons** and set **Hover size** between 110% and 200%. The default is 150%. The separate **App icon size** slider controls the resting size. When Windows animations are disabled, icons stay still.
+
+Chrome windows with different standard profiles get separate taskbar icons and previews. Pin an open profile from its right-click menu to launch it again. VEYRA uses the icon Chrome creates for that profile when available.
+
+| Apps and windows | Start |
 | --- | --- |
-| ![Start](native/screens/start.png) | ![Quick Settings](native/screens/quick.png) |
-| ![Home](native/screens/home.png) | ![Clipboard](native/screens/clips.png) |
+| ![Hover size and app controls](native/screens/settings-apps.png) | ![Start menu](native/screens/start.png) |
+
+| Quick Settings | Weather |
+| --- | --- |
+| ![Quick Settings](native/screens/quick.png) | ![Weather forecast](native/screens/weather.png) |
+
+| Home | Clipboard |
+| --- | --- |
+| ![Home panel](native/screens/home.png) | ![Clipboard search and preview](native/screens/clips.png) |
 
 These are deterministic examples rendered by the native program with sample data. The running shell reads actual apps, devices and sessions. See the [test record](native/TESTING.md) for checks against the running desktop and remaining hardware tests.
 
@@ -39,7 +52,7 @@ These are deterministic examples rendered by the native program with sample data
 
 The [Smooth source baseline](https://github.com/fursonek/smooth/tree/bbcdaf1a2dc7febc5678e9939f3511c590cc67dc) supplies the shell, platform integrations, motion, composition, shapes and core crates. [Commit 31a2ef7](https://github.com/AksAad/Veyra/commit/31a2ef7) records that port before the visual changes. See [upstream architecture](native/docs/DESIGN.md), [changes and licensing](native/NOTICE.md) and [upstream releases](https://github.com/fursonek/smooth/releases).
 
-- Native stores data under `%LOCALAPPDATA%\Veyra Native`. Clipboard history, notification access, AI usage sources and automatic update checks start off. Local files can contain sensitive information. See [storage details](native/START-HERE.txt).
+- Native stores data under `%LOCALAPPDATA%\Veyra Native`. Clipboard history, notification access, AI usage sources and automatic update checks start off. When you enable clipboard history, new screenshots and copied images use the Windows **Screenshots** folder, including any folder redirection or cloud sync. Clearing history leaves these images in place. Copied text and file references remain local to VEYRA. Existing private images are not moved. Local files can contain sensitive information. See [storage details](native/START-HERE.txt).
 - Native tray hosting and shortcut routing follow your settings in replacement mode. Avoid running another taskbar replacement at the same time.
 - **[Classic](CLASSIC.md)** is the original separate Rust shell with workspace presets, launcher commands and the encrypted journal. [Modules](docs/MODULES.md) works independently. Its optional profile and timer link currently uses Classic. Keep the two shells separate. They use different data formats.
 
@@ -57,4 +70,4 @@ cargo build --release --locked -p smooth-shell
 
 Quit the running shell before the live test. Run `./scripts/package.ps1` from the repository root to test and package Native, Classic and Modules separately. Root-level `cargo run` builds Classic.
 
-The Native distribution is [GPL-3.0-only](native/LICENSE). The [root MIT license](LICENSE) applies to Classic and Modules. [Source archive for this release](https://github.com/AksAad/Veyra/archive/refs/tags/v0.6.2.zip).
+The Native distribution is [GPL-3.0-only](native/LICENSE). The [root MIT license](LICENSE) applies to Classic and Modules. [Source archive for this release](https://github.com/AksAad/Veyra/archive/refs/tags/v0.6.3.zip).

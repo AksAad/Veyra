@@ -1,5 +1,5 @@
 VEYRA Native for Windows 11 x64
-Version 0.6.2
+Version 0.6.3
 
 Starting veyra.exe replaces the Windows taskbar for this session.
 Explorer stays running. To keep the Windows taskbar and shortcuts, use
@@ -15,7 +15,9 @@ Open Start to browse apps or type in Search. Use Task View for Windows
 desktops. Hover an app for its window previews. Right-click for actions.
 The clock opens Home, timers, agenda and Stash. Select volume or Wi-Fi
 for Quick Settings. Choose Customize to change the appearance.
-The Home gear opens the full settings window.
+Use Home > Settings > Apps and windows > Hover size for 110% to 200%
+magnification. App icon size changes the size at rest. Chrome profiles
+with standard profile folders can be pinned and opened separately.
 
 Exit and recovery
 Choose Quit or run .\veyra.exe --quit to return to Windows.
@@ -34,10 +36,14 @@ Files you extracted from the ZIP stay where you put them.
 Privacy
 Data lives in %LOCALAPPDATA%\Veyra Native. Clipboard history, notification
 access, usage sources and automatic updates start off. Local history is
-unencrypted. Choose Privacy to review what you save. Optional feeds and
+unencrypted. With clipboard history enabled, screenshots and copied images
+are saved in Windows' Screenshots folder. The folder may sync to OneDrive.
+Clearing history leaves those images intact. Text and file references stay
+in local history. Old cache files stay in their original locations.
+Choose Privacy to review what you save. Optional feeds and
 update checks contact their providers. Avoid competing taskbar replacements.
 
 See NOTICE.md, TESTING.md and LICENSE for details. This GPL-3.0-only build
 derives from Smooth by Smooth contributors. Source and build scripts
-https://github.com/AksAad/Veyra/tree/v0.6.2/native
-https://github.com/AksAad/Veyra/archive/refs/tags/v0.6.2.zip
+https://github.com/AksAad/Veyra/tree/v0.6.3/native
+https://github.com/AksAad/Veyra/archive/refs/tags/v0.6.3.zip

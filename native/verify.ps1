@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/desktop-probe.ps1"
 if ($Crash -and !$Replace){throw 'Crash check requires replacement'}
 $exe = (Resolve-Path "target/$Profile/veyra.exe").Path
-if(Get-Process veyra,smooth -ErrorAction SilentlyContinue){throw 'Another shell is running'}
+if($Replace -and (Get-Process veyra,smooth -ErrorAction SilentlyContinue)){throw 'Another shell is running'}
 $env:VEYRA_NATIVE_TEST = '1'
 $env:VEYRA_NATIVE_HOME = (New-Item -ItemType Directory -Path ("target/smoke-"+[guid]::NewGuid())).FullName
 $options = @{ FilePath=$exe; WindowStyle='Hidden'; PassThru=$true }
@@ -12,10 +12,14 @@ if (!$Replace) { $options.ArgumentList='--try' }
 $p = Start-Process @options
 try {
     Start-Sleep 7
-    $h = [VeyraTest]::FindWindow('VeyraNativeShell',0)
-    [uint32] $owner = 0
-    [void][VeyraTest]::GetWindowThreadProcessId($h,[ref]$owner)
-    if($owner -ne $p.Id){throw 'Test shell window missing'}
+    # Preview probes can coexist with an installed shell. Never drive that other window.
+    $h=[IntPtr]::Zero
+    do {
+        $h=[VeyraTest]::FindWindowEx(0,$h,'VeyraNativeShell',0)
+        if(!$h.ToInt64()){throw 'Test shell window missing'}
+        [uint32] $owner=0
+        [void][VeyraTest]::GetWindowThreadProcessId($h,[ref]$owner)
+    } until ($owner -eq $p.Id)
     if ($Replace) {
         $active=[VeyraTest]::State($tray)
         "Explorer state during $active"
@@ -102,8 +106,20 @@ try {
     Invoke-VeyraButton '^Stash$'
     Assert-VeyraControl '^Privacy$'
     Invoke-VeyraButton '^Timer 5 min$'
-    Invoke-VeyraButton '^Pause$'
-    Invoke-VeyraButton '^Resume$'
+    Assert-VeyraControl '^End$'
+    # Only operate the controls beside the timer's End button. Never touch the media player.
+    foreach($label in 'Pause','Resume'){
+        $end=(Find-VeyraNode '^End$').Current.BoundingRectangle
+        $items=$ui.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
+        $timer=@($items | Where-Object {
+            $r=$_.Current.BoundingRectangle
+            $_.Current.Name -eq $label -and [Math]::Abs($r.Top-$end.Top) -lt 3 -and [Math]::Abs($r.Right-$end.Left) -lt 20
+        })
+        if($timer.Count -ne 1){throw "Missing timer $label"}
+        $timer[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Milliseconds 1000
+        "Timer $label"
+    }
     Invoke-VeyraButton '^End$'
     Assert-VeyraControl '^Timer 5 min$'
     Invoke-VeyraButton '^Whole month$'
@@ -142,6 +158,25 @@ try {
         Start-Sleep -Milliseconds 700
         if (!(Get-VeyraTab $tab).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected){throw "Failed to select $tab"}
         "Selected $tab"
+        if ($tab -eq 'Apps and windows') {
+            $range=[Windows.Automation.RangeValuePattern]::Pattern
+            foreach($value in 100,0,50) {
+                $hover=Find-VeyraNode '^Hover size$'
+                $hover.GetCurrentPattern($range).SetValue($value)
+                Start-Sleep -Milliseconds 450
+                if((Find-VeyraNode '^Hover size$').GetCurrentPattern($range).Current.Value -ne $value){
+                    throw "Hover size failed at $value percent of the slider"
+                }
+                "Hover scale = $(110+0.9*$value)%"
+            }
+            $toggle=[Windows.Automation.TogglePattern]::Pattern
+            foreach ($expected in 'Off','On'){
+                (Find-VeyraNode '^Magnify icons$').GetCurrentPattern($toggle).Toggle()
+                Start-Sleep -Milliseconds 450
+                if((Find-VeyraNode '^Magnify icons$').GetCurrentPattern($toggle).Current.ToggleState.ToString() -ne $expected){throw 'Magnify toggle did not change'}
+            }
+            Assert-VeyraControl '^Hover size$'
+        }
     }
     Send-VeyraEscape
     $p.Refresh()
