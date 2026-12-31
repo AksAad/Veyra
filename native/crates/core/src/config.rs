@@ -219,6 +219,7 @@ pub struct Config {
     pub games: Games,
     pub feeds: Feeds,
     pub ai: Ai,
+    pub workspaces: crate::workspace::Workspaces,
 }
 
 /// Up to 0.6 there were four sizes, and they had names.
@@ -834,6 +835,7 @@ impl Config {
             games: section(&t, "games"),
             feeds: section(&t, "feeds"),
             ai: section(&t, "ai"),
+            workspaces: section(&t, "workspaces"),
         };
         // Up to 0.6 there was one row, and at its end the button for the desktop went to the corner by itself.
         if t.get("bar").is_some_and(|b| b.get("right").is_none()) && c.bar.order.last() == Some(&Island::ShowDesktop) {
@@ -853,6 +855,7 @@ impl Config {
         }
         let size = &mut self.general.size;
         *size = if size.is_finite() { size.clamp(General::SIZE_MIN, General::SIZE_MAX).round() } else { 100.0 };
+        self.workspaces.repair();
         self.bar.repair();
         let mut seen = std::collections::HashSet::new();
         self.quick.tiles.retain(|t| seen.insert(*t));
