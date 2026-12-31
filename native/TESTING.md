@@ -1,4 +1,12 @@
-# Native 0.6.3 checks
+# Native 0.6.4 checks
+
+## Workspaces
+
+The Windows 11 native suite passed 503 tests with four opt-in checks excluded. The workspace cases cover reading older settings, switching and saving, private pins and appearance, shared permissions, rename validation, reordering, deletion, monitor scaling and window identity. A disposable Win32 window is moved and restored to its original bounds. Ambiguous matches and missing owners are skipped. Monitor fallback uses simulated coordinates. Physical monitor disconnection was not tested.
+
+The release preview runs with a temporary configuration and its own process ID. It checks the position of the switcher, switches between Personal and Coding, opens Study through Start search and returns to Personal. Settings checks cover switching, duplicating, moving, creating, renaming and deleting test workspaces. Window restoration is tested separately to avoid moving personal apps.
+
+## 0.6.3
 
 ## Dock, profile and image changes
 

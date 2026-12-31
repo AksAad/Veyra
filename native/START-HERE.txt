@@ -1,5 +1,5 @@
 VEYRA Native for Windows 11 x64
-Version 0.6.3
+Version 0.6.4
 
 Starting veyra.exe replaces the Windows taskbar for this session.
 Explorer stays running. To keep the Windows taskbar and shortcuts, use
@@ -18,6 +18,15 @@ for Quick Settings. Choose Customize to change the appearance.
 Use Home > Settings > Apps and windows > Hover size for 110% to 200%
 magnification. App icon size changes the size at rest. Chrome profiles
 with standard profile folders can be pinned and opened separately.
+
+Workspaces
+Click the icon beside Task View to switch instantly. Right-click it to
+open Settings > Workspaces. Personal starts with your existing settings.
+Choose Duplicate to copy a setup or New for defaults. Type a name and
+press Enter. Pin apps and adjust appearance in each workspace.
+Save remembers visible window positions. Restore applies them to matching
+open windows. Switching leaves apps running. Clipboard history, accounts,
+permissions and Windows integration are shared.
 
 Exit and recovery
 Choose Quit or run .\veyra.exe --quit to return to Windows.
@@ -45,5 +54,5 @@ update checks contact their providers. Avoid competing taskbar replacements.
 
 See NOTICE.md, TESTING.md and LICENSE for details. This GPL-3.0-only build
 derives from Smooth by Smooth contributors. Source and build scripts
-https://github.com/AksAad/Veyra/tree/v0.6.3/native
-https://github.com/AksAad/Veyra/archive/refs/tags/v0.6.3.zip
+https://github.com/AksAad/Veyra/tree/v0.6.4/native
+https://github.com/AksAad/Veyra/archive/refs/tags/v0.6.4.zip
