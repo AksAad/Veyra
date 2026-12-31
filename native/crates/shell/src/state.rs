@@ -67,6 +67,8 @@ pub enum Menu {
     /// Asks first: many uninstallers do not.
     Uninstall(String),
     File(String),
+    Workspaces,
+    RemoveWorkspace(usize),
     Bar,
     Power,
     /// The languages to choose from.
@@ -85,6 +87,7 @@ pub enum Menu {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
     General,
+    Workspaces,
     Look,
     Bar,
     /// What the islands are and show.
@@ -102,8 +105,23 @@ pub enum Page {
     About,
 }
 impl Page {
-    pub const ALL: [Page; 14] =
-        [Page::General, Page::Look, Page::Bar, Page::Islands, Page::Apps, Page::Home, Page::Quick, Page::Search, Page::Alerts, Page::Keys, Page::Ai, Page::Feeds, Page::Privacy, Page::About];
+    pub const ALL: [Page; 15] = [
+        Page::General,
+        Page::Workspaces,
+        Page::Look,
+        Page::Bar,
+        Page::Islands,
+        Page::Apps,
+        Page::Home,
+        Page::Quick,
+        Page::Search,
+        Page::Alerts,
+        Page::Keys,
+        Page::Ai,
+        Page::Feeds,
+        Page::Privacy,
+        Page::About,
+    ];
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -127,6 +145,7 @@ pub enum Field {
     /// A file or address with limits.
     Limits,
     Name,
+    Workspace,
     Font,
     Filter,
     /// The search in what was copied.
@@ -193,6 +212,10 @@ pub enum Act {
     EndProcess(u32),
     Window(isize),
     TaskView,
+    Workspace(usize),
+    AddWorkspace(bool),
+    SaveLayout,
+    RestoreLayout,
     TrayOverflow,
     ShowDesktop,
     CloseWindow(isize),

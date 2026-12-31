@@ -31,6 +31,7 @@ fn brings_nothing(a: &Act) -> bool {
     matches!(
         a,
         Act::None
+            | Act::Workspace(_)
             | Act::Pin(_)
             | Act::Unpin(_)
             | Act::StartPin(..)
@@ -518,6 +519,39 @@ impl App {
                 self.set_field(None);
                 self.set(|c| c.weather.town = Some(t));
             }
+            Act::Workspace(_) | Act::AddWorkspace(_) => {
+                self.set_field(None);
+                if matches!(self.panel(), Some(What::Start)) {
+                    self.close(true);
+                }
+                self.st.order.clear();
+                self.set(|c| match a {
+                    Act::Workspace(to) => c.switch_workspace(to),
+                    Act::AddWorkspace(copy) => c.add_workspace(copy),
+                    _ => unreachable!(),
+                });
+                self.windows();
+                let c = &self.st.cfg;
+                self.st.drafts.insert(Field::Workspace, TextBox::new(&c.workspaces.current().name));
+                self.st.drafts.insert(Field::Font, TextBox::new(&c.look.font));
+            }
+            Act::SaveLayout => {
+                self.windows();
+                let slots = smooth_platform::positions::capture(&self.st.wins, &self.st.owner);
+                if slots.is_empty() {
+                    self.say("Window layout", "No visible app windows to save");
+                } else {
+                    let count = slots.len();
+                    self.set(|c| c.workspaces.profiles[c.workspaces.active].windows = slots);
+                    self.say("Window layout", &format!("Saved positions for {count} windows"));
+                }
+            }
+            Act::RestoreLayout => {
+                self.windows();
+                let slots = &self.st.cfg.workspaces.current().windows;
+                let n = smooth_platform::positions::restore(slots, &self.st.wins, &self.st.owner);
+                self.say("Window layout", &format!("Restored {n} of {} windows", slots.len()));
+            }
             Act::Set(f) => self.set(|c| f(c)),
             Act::Autostart(on) => {
                 if let Err(e) = crate::install::set_autostart(on) {
@@ -782,7 +816,7 @@ impl App {
                     self.say(tr("There is no such file"), &from);
                 }
             }
-            Field::Name | Field::Font | Field::Github => self.set_field(None),
+            Field::Name | Field::Workspace | Field::Font | Field::Github => self.set_field(None),
         }
     }
     /// Fields that hold a setting take effect when they are left.
@@ -790,6 +824,14 @@ impl App {
         let Some(f) = self.st.field else { return };
         let t = self.st.draft(f).trim().to_string();
         match f {
+            Field::Workspace => {
+                let mut ok = false;
+                self.set(|c| ok = c.workspaces.rename(&t));
+                self.st.drafts.insert(f, TextBox::new(&self.st.cfg.workspaces.current().name));
+                if !ok {
+                    self.say("Workspace name", "Choose a unique, nonempty name");
+                }
+            }
             Field::Name => self.set(|c| c.general.name = t),
             Field::Font => self.set(|c| c.look.font = t),
             Field::Github => {

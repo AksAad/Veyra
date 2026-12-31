@@ -654,7 +654,7 @@ fn search_width(ctx: Ctx) -> f32 {
     }
 }
 pub fn leading(st: &State, ctx: Ctx) -> f32 {
-    10.0 + slot(st) + if st.cfg.bar.compact { search_width(ctx) + if ctx.w >= 640.0 { 44.0 } else { 0.0 } } else { 0.0 }
+    10.0 + slot(st) + if st.cfg.bar.compact { search_width(ctx) + if ctx.w >= 640.0 { 88.0 } else { 0.0 } } else { 0.0 }
 }
 
 fn windows_buttons(f: &mut Flow, ctx: Ctx) {
@@ -679,6 +679,14 @@ fn windows_buttons(f: &mut Flow, ctx: Ctx) {
             let s = ui.spot(a, "Task View", 20.0, Act::TaskView);
             s.tip = Some("Task View".into());
             s.alt = Act::Open(What::Widget(Island::Apps));
+        });
+        f.add(44.0, |ui, r| {
+            let a = r.center(40.0, 40.0);
+            let name = format!("Workspaces, {}", ui.st.cfg.workspaces.current().name);
+            ui.p.icon(g::ISLANDS, a, 18.0, ui.c.accent);
+            let s = ui.spot(a, &name, 20.0, Act::Open(What::Menu(Menu::Workspaces)));
+            s.tip = Some(name);
+            s.alt = Act::Open(What::Settings(Page::Workspaces));
         });
     }
 }
@@ -1039,9 +1047,10 @@ mod tests {
         assert!(matches!(out.spots[0].act, Act::Toggle(What::Start)));
         assert!(matches!(out.spots[1].act, Act::Open(What::Start)));
         assert!(matches!(out.spots[2].act, Act::TaskView));
-        assert!(matches!(out.spots[7].act, Act::Toggle(What::Widget(Island::Apps))));
+        assert!(matches!(out.spots[3].act, Act::Open(What::Menu(Menu::Workspaces))));
+        assert!(matches!(out.spots[8].act, Act::Toggle(What::Widget(Island::Apps))));
         assert!(out.spots.windows(2).all(|pair| pair[0].r.right() <= pair[1].r.x));
-        for spot in &out.spots[3..7] {
+        for spot in &out.spots[4..8] {
             assert!(matches!(&spot.act,Act::App(id) if Some(id)==spot.pic.as_ref()));
             assert!(out.sprites.iter().any(|s| s.magnify && Some(&s.key) == spot.pic.as_ref()));
         }

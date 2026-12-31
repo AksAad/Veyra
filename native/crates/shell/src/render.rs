@@ -289,6 +289,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "menu-language" => What::Menu(Menu::Language),
         "menu-screens" => What::Menu(Menu::Screens),
         "menu-power" => What::Menu(Menu::Power),
+        "menu-workspaces" => What::Menu(Menu::Workspaces),
         "menu-bar" => What::Menu(Menu::Bar),
         "menu-date" => What::Menu(Menu::Date),
         "menu-keyboard" => What::Menu(Menu::Keyboard),
@@ -303,6 +304,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 // `settings-bar-screen`: for one screen alone.
                 let one = p.strip_suffix("-screen");
                 st.only = one.map(|_| st.displays[1].key.clone());
+                st.drafts.insert(Field::Workspace, TextBox::new(&st.cfg.workspaces.current().name));
                 What::Settings(page(one.unwrap_or(p))?)
             }
             Some(("widget", i)) => What::Widget(island(i)?),

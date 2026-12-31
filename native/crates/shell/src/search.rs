@@ -155,7 +155,15 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
             v.push(app_hit(st, a, s + known + habit(&a.id)));
         }
     }
-    let commands: [(&'static str, char, Act); 14] = [
+    if let Some(name) = q.to_lowercase().strip_prefix("workspace ") {
+        for (i, p) in st.cfg.workspaces.profiles.iter().enumerate() {
+            if p.name.to_lowercase().starts_with(name) {
+                v.push(hit(&format!("Switch to {}", p.name), "", IconRef::Glyph(g::ISLANDS), "Workspace", Act::Workspace(i), 980));
+            }
+        }
+    }
+    let commands: [(&'static str, char, Act); 15] = [
+        ("Workspaces", g::ISLANDS, Act::Open(What::Settings(Page::Workspaces))),
         ("Settings", g::SETTINGS, Act::Open(What::Settings(Page::General))),
         ("Lock", g::LOCK, Act::Session(Session::Lock)),
         ("Sleep", g::MOON, Act::Session(Session::Sleep)),

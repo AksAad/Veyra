@@ -21,6 +21,7 @@ const ROW_RADIUS: f32 = 7.0;
 
 fn page(p: Page) -> (char, &'static str) {
     match p {
+        Page::Workspaces => (g::ISLANDS, "Workspaces"),
         Page::General => (g::SETTINGS, tr("General")),
         Page::Look => (g::BRUSH, tr("Appearance")),
         Page::Bar => (g::BAR, tr("Bar")),
@@ -295,6 +296,7 @@ pub fn island_name(i: Island) -> &'static str {
 fn rows(l: &mut List, p: Page) {
     match p {
         Page::General => general(l),
+        Page::Workspaces => workspaces(l),
         Page::Look => look(l),
         Page::Bar => bar(l),
         Page::Islands => islands(l),
@@ -309,6 +311,48 @@ fn rows(l: &mut List, p: Page) {
         Page::Privacy => privacy(l),
         Page::About => about(l),
     }
+}
+
+fn workspaces(l: &mut List) {
+    let ws = &l.ui.st.cfg.workspaces;
+    l.field("Current workspace", "Press Enter to rename", Field::Workspace, "Workspace name");
+    if let Some(mut r) = l.row("Create a workspace", "Start fresh or copy this setup", 178.0) {
+        l.ui.button(r.cut_right(100.0).center(100.0, 32.0), None, "Duplicate", Kind::Normal, Act::AddWorkspace(true));
+        l.ui.button(r.cut_right(78.0).center(66.0, 32.0), None, "New", Kind::Normal, Act::AddWorkspace(false));
+    }
+    let n = ws.current().windows.len();
+    let sub = match n {
+        0 => "Save open window positions".into(),
+        1 => "1 saved position".into(),
+        _ => format!("{n} saved positions"),
+    };
+    if let Some(mut r) = l.row("Window layout", &sub, 170.0) {
+        if n > 0 {
+            l.ui.button(r.cut_right(90.0).center(90.0, 32.0), None, "Restore", Kind::Normal, Act::RestoreLayout);
+        }
+        l.ui.button(r.cut_right(80.0).center(70.0, 32.0), None, "Save", Kind::Normal, Act::SaveLayout);
+    }
+    l.note("Only Restore moves windows. Switching keeps your apps open.");
+    l.section("Switch workspace");
+    for (idx, p) in ws.profiles.iter().enumerate() {
+        let Some(mut r) = l.row(&p.name, "", 200.0) else { continue };
+        let delete = r.cut_right(36.0).center(32.0, 32.0);
+        let down = r.cut_right(36.0).center(32.0, 32.0);
+        let up = r.cut_right(36.0).center(32.0, 32.0);
+        for (show, back, area, glyph, label) in [(idx > 0, true, up, g::UP, "up"), (idx + 1 < ws.profiles.len(), false, down, g::DOWN, "down")] {
+            if show {
+                l.ui.icon_button(area, glyph, &format!("Move {} {label}", p.name), Act::Set(Rc::new(move |c| c.workspaces.step(idx, back))));
+            }
+        }
+        let switch = r.cut_right(92.0).center(82.0, 32.0);
+        if idx == ws.active {
+            l.ui.center("Active", switch, 13.0, 600, l.ui.c.accent);
+        } else {
+            l.ui.button(switch, None, "Switch", Kind::Normal, Act::Workspace(idx)).label = format!("Switch to {}", p.name);
+            l.ui.icon_button(delete, g::DELETE, &format!("Delete {}", p.name), Act::Open(What::Menu(Menu::RemoveWorkspace(idx))));
+        }
+    }
+    l.note("Each workspace keeps its own pins, appearance, quick settings, Home and alerts. Clipboard history, accounts and Windows integration stay shared.");
 }
 
 fn general(l: &mut List) {

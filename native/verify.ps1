@@ -67,7 +67,18 @@ try {
     Assert-VeyraControl '^Start$'
     Assert-VeyraControl '^Search$'
     Assert-VeyraControl '^Task View$'
+    Assert-VeyraPanel '^Workspaces, Personal$' '^Manage workspaces$'
+    Invoke-VeyraButton '^Coding$'
+    Invoke-VeyraButton '^Workspaces, Coding$'
+    Invoke-VeyraButton '^Personal$'
+    Assert-VeyraControl '^Workspaces, Personal$'
     Assert-VeyraControl '^In the background$'
+    Assert-VeyraPanel '^Search$' '^Search apps'
+    foreach($ch in "workspace study".ToCharArray()){[void][VeyraTest]::PostMessage($h,258,[int]$ch,0)}
+    Start-Sleep -Milliseconds 850
+    Invoke-VeyraButton '^Switch to Study\. Workspace$'
+    Invoke-VeyraButton '^Workspaces, Study$'
+    Invoke-VeyraButton '^Personal$'
     # Ask only for the existence of a preview, never log app or window titles.
     $button = Find-VeyraNode ', [0-9]+ windows?$'
     $b = $button.Current.BoundingRectangle
@@ -153,11 +164,31 @@ try {
         }
         throw "Missing settings tab $name"
     }
-    foreach($tab in 'General','Bar','Islands','Apps and windows','Home panel','Quick settings','Start and search','Notifications','Shortcuts','AI limits','Weather and accounts','Privacy','About','Appearance'){
+    foreach($tab in 'General','Workspaces','Bar','Islands','Apps and windows','Home panel','Quick settings','Start and search','Notifications','Shortcuts','AI limits','Weather and accounts','Privacy','About','Appearance'){
         (Get-VeyraTab $tab).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
         Start-Sleep -Milliseconds 700
         if (!(Get-VeyraTab $tab).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected){throw "Failed to select $tab"}
         "Selected $tab"
+        if ($tab -eq 'Workspaces') {
+            Invoke-VeyraButton '^Switch to Work$'
+            Invoke-VeyraButton '^Duplicate$'
+            Assert-VeyraControl '^Move Work copy up$'
+            Invoke-VeyraButton '^Move Work copy up$'
+            Invoke-VeyraButton '^Switch to Personal$'
+            Invoke-VeyraButton '^Delete Work copy$'
+            Invoke-VeyraButton '^Delete workspace$'
+            Invoke-VeyraButton '^New$'
+            $nameField=Find-VeyraNode '^Workspace name(,|$)'
+            $nameField.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('Design')
+            Start-Sleep -Milliseconds 300
+            [void][VeyraTest]::PostMessage($h,256,13,0)
+            Start-Sleep -Milliseconds 600
+            Assert-VeyraControl '^Move Design up$'
+            Invoke-VeyraButton '^Switch to Personal$'
+            Invoke-VeyraButton '^Delete Design$'
+            Invoke-VeyraButton '^Delete workspace$'
+            Assert-VeyraControl '^Save$'
+        }
         if ($tab -eq 'Apps and windows') {
             $range=[Windows.Automation.RangeValuePattern]::Pattern
             foreach($value in 100,0,50) {

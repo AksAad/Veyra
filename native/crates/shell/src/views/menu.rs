@@ -30,7 +30,8 @@ pub fn question(st: &State, id: &str) -> String {
     };
     tr("Uninstall {}?").replace("{}", &name)
 }
-fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
+fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
+    let monitor = ctx.monitor;
     let i = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: false });
     let bad = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: true });
     match m {
@@ -88,6 +89,32 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
         Menu::File(path) => {
             vec![i(g::WINDOW, tr("Open"), Act::Url(path.clone())), i(g::FOLDER, tr("Show in folder"), Act::Reveal(path.clone())), i(g::COPY, tr("Copy the path"), Act::Copy(path.clone()))]
         }
+        Menu::Workspaces => {
+            let ws = &st.cfg.workspaces;
+            let capacity = ((ctx.h - 154.0) / ROW).floor().max(1.0) as usize;
+            let mut rows: Vec<_> = ws
+                .profiles
+                .iter()
+                .enumerate()
+                .filter(|(idx, _)| *idx == ws.active || *idx < capacity - usize::from(ws.active >= capacity))
+                .map(|(idx, p)| i(if idx == ws.active { g::CHECK } else { g::ISLANDS }, &p.name, Act::Workspace(idx)))
+                .collect();
+            let label = if rows.len() < ws.profiles.len() { "All workspaces" } else { "Manage workspaces" };
+            rows.extend([None, i(g::SETTINGS, label, Act::Open(What::Settings(Page::Workspaces)))]);
+            rows
+        }
+        Menu::RemoveWorkspace(index) => {
+            let index = *index;
+            let Some(p) = st.cfg.workspaces.profiles.get(index) else {
+                return vec![];
+            };
+            vec![
+                i(QUESTION, &format!("Delete {}?", p.name), Act::None),
+                None,
+                i(g::CLOSE, "Cancel", Act::None),
+                bad(g::DELETE, "Delete workspace", Act::Set(std::rc::Rc::new(move |c| c.workspaces.remove(index)))),
+            ]
+        }
         Menu::Bar => {
             let mut v = vec![];
             if st.update.newer().is_some() {
@@ -98,6 +125,7 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
             }
             v.extend([
                 i(g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General))),
+                i(g::ISLANDS, "Workspaces", Act::Open(What::Settings(Page::Workspaces))),
                 i(g::ISLANDS, tr("What is on the bar"), Act::Open(What::Settings(Page::Islands))),
                 None,
                 i(g::SPEED, tr("Task Manager"), Act::Url(smooth_platform::util::system("taskmgr.exe"))),
@@ -188,7 +216,7 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
 }
 
 pub fn size(st: &State, sh: &Shared, ctx: Ctx, m: &Menu) -> (f32, f32) {
-    let v = items(st, ctx.monitor, m);
+    let v = items(st, ctx, m);
     let w = v.iter().flatten().map(|i| sh.measure(&i.label, 13.0, if i.glyph == QUESTION { 600 } else { 400 }, None).0 - if i.glyph == QUESTION { 28.0 } else { 0.0 });
     let w = w.fold(120.0, f32::max).min(320.0);
     (w.ceil() + 68.0, v.iter().map(|i| if i.is_some() { ROW } else { GAP }).sum::<f32>() + 14.0)
@@ -197,7 +225,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, m: &Menu) -> (f32, f32) {
 pub fn draw(ui: &mut Ui, m: &Menu) {
     let c = ui.c;
     let mut a = ui.p.area().inset(7.0, 7.0);
-    for i in items(ui.st, ui.ctx.monitor, m) {
+    for i in items(ui.st, ui.ctx, m) {
         let Some(i) = i else {
             let r = a.cut_top(GAP);
             ui.p.fill(rect(r.x + 8.0, r.cy() - 0.5, r.w - 16.0, 1.0), 0.0, c.line);
