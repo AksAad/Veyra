@@ -557,7 +557,11 @@ fn apps(l: &mut List) {
     l.toggle(tr("Middle-click to close an app"), tr("Closes all its windows instead of opening a new one"), cfg.bar.middle_click_closes, |c| c.bar.middle_click_closes ^= true);
     let size = cfg.bar.icon_size;
     l.amount(tr("App icon size"), &format!("{} px", size as u32), (size - Bar::ICON_SIZE_MIN) / (Bar::ICON_SIZE_MAX - Bar::ICON_SIZE_MIN), Slide::IconSize);
-    l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
+    l.toggle(tr("Magnify icons"), "Lift the icon under the pointer and its neighbours", cfg.bar.magnify, |c| c.bar.magnify ^= true);
+    if cfg.bar.magnify {
+        let percent = cfg.bar.hover_percent;
+        l.amount("Hover size", &format!("{percent}%"), (percent as f32 - 110.0) / 90.0, Slide::HoverSize);
+    }
     l.toggle(tr("Show names while pointing"), "", cfg.bar.labels, |c| c.bar.labels ^= true);
     l.toggle(tr("Peek at windows"), tr("Shows a window whole while pointing at its preview"), cfg.bar.peek, |c| c.bar.peek ^= true);
     for id in &cfg.bar.hidden_apps {
@@ -808,7 +812,7 @@ fn privacy(l: &mut List) {
     l.section(tr("What stays here"));
     l.note(tr("There is no account and no tracking. Notes, clipboard and screen time live in one folder on this PC and are never sent anywhere."));
     l.note("Unpinned login codes expire when Veyra closes. Enable notification access only if you want messages on the desktop.");
-    l.toggle(tr("Remember what I copy"), "History is stored locally. Turn it off before copying secrets.", cfg.feeds.clipboard, |c| c.feeds.clipboard ^= true);
+    l.toggle(tr("Remember what I copy"), "Images stay in Pictures → Screenshots after clearing history. Text stays in Veyra.", cfg.feeds.clipboard, |c| c.feeds.clipboard ^= true);
     l.section(tr("What goes online"));
     l.note(tr("GitHub is asked for new versions, unless you switch that off. The rest only if you switch it on: weather (Open-Meteo), calendars at the addresses you add, public contributions from GitHub. Web searches open in your browser."));
     l.button(tr("Your data"), "", tr("Open folder"), Act::Url(smooth_platform::util::data_dir().to_string_lossy().into_owned()));

@@ -268,10 +268,6 @@ impl App {
             self.edge = edge;
         }
         self.point_at_tray(n, hit, at);
-        if hit == self.hover {
-            return;
-        }
-        let was = std::mem::replace(&mut self.hover, hit);
         let target = hit.and_then(|(_, slot, place)| {
             let s = self.screens[n].spot(slot, place?)?.0;
             match (&s.act, slot) {
@@ -281,8 +277,13 @@ impl App {
             }
         });
         for (idx, screen) in self.screens.iter().enumerate() {
-            screen.magnify(if self.st.cfg.bar.magnify && idx == n { target } else { None }, self.motion);
+            let pointer = hit.filter(|(_, slot, _)| *slot == Slot::Bar(Island::Apps)).and(at).map(|p| p.0);
+            screen.magnify(if self.st.cfg.bar.magnify && idx == n { target } else { None }, pointer, self.motion);
         }
+        if hit == self.hover {
+            return;
+        }
+        let was = std::mem::replace(&mut self.hover, hit);
         // Another surface than before: that one loses its highlight.
         if let Some((w, slot, _)) = was.filter(|w| hit.is_none_or(|h| (h.0, h.1) != (w.0, w.1))) {
             if let Some(k) = self.index(w) {
@@ -717,6 +718,7 @@ impl App {
                 self.dirty |= topic::VIEW;
             }
             Slide::Tint => self.set(|c| c.look.tint = 0.3 + 0.65 * v),
+            Slide::HoverSize => self.set(|c| c.bar.hover_percent = 110 + (18.0 * v.clamp(0.0, 1.0)).round() as u16 * 5),
             Slide::IconSize => self.set(|c| c.bar.icon_size = (Bar::ICON_SIZE_MIN + (Bar::ICON_SIZE_MAX - Bar::ICON_SIZE_MIN) * v).round()),
         }
     }

@@ -230,7 +230,7 @@ pub struct Shortcut {
 pub fn mend(pins: &[String], shortcuts: &[Shortcut], apps: &[(&str, &str)], shared: &[&str]) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for p in pins {
-        let known = apps.iter().any(|a| a.0 == p);
+        let known = p.starts_with("chrome-profile:") || apps.iter().any(|a| a.0 == p);
         let shortcut = shortcuts.iter().find(|s| s.id == *p);
         let exe = if p.contains(":\\") { p } else { shortcut.map_or("", |s| &s.program) };
         let app = if known { None } else { match_window("", exe, "", "", apps, shared) };

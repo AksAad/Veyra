@@ -77,7 +77,7 @@ pub fn in_the_middle(w: &What) -> bool {
 }
 
 /// Room around the bar for its shadow, for magnified apps and for the light where the pointer calls it.
-const REACH: f32 = 40.0;
+const REACH: f32 = 54.0;
 
 /// Tie what is drawn to the edge of the window that stays where it is when its height changes.
 fn pin(desk: &ContainerVisual, edge: Edge, h: i32) -> Result<()> {
@@ -620,8 +620,10 @@ impl Overlay {
                 What::Settings(_) => layout::aside(cx.ctx, s, st.settings_at).0,
                 w if in_the_middle(w) => layout::middle(cx.ctx, s),
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
-                // Magnified apps reach above the bar.
-                What::Tip(_) => layout::above(st, cx.ctx, p.from, s, if apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { 28.0 } else { 9.0 }),
+                // Reserve extra room only for previews and tips. Other panels need
+                // their full height on smaller screens regardless of the zoom setting.
+                What::Windows(_) if apps.is_some() => layout::above(st, cx.ctx, p.from, s, st.cfg.bar.hover_clearance()),
+                What::Tip(_) => layout::above(st, cx.ctx, p.from, s, if apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { st.cfg.bar.hover_clearance().max(28.0) } else { 9.0 }),
                 w if st.cfg.bar.floating_panels && panel_owner(w).is_some() => layout::popover(st, cx.ctx, p.from, s),
                 _ => layout::above(st, cx.ctx, p.from, s, 10.0),
             }
@@ -936,7 +938,15 @@ impl Overlay {
                 Some((lx, inside))
             };
             let (lx, ly) = f.local(x, y).or_else(below)?;
-            Some((s, f.page.hit(lx, ly)))
+            let place = f.page.hit(lx, ly).or_else(|| {
+                if s != Slot::Bar(Island::Apps) {
+                    return None;
+                }
+                // Fill the narrow seam between adjacent app buttons.
+                let gap = views::bar::slot(st) / 2.0;
+                f.page.out.spots.iter().position(|spot| matches!(spot.act, Act::App(_)) && (lx - spot.r.cx()).abs() <= gap).map(Place::Chrome)
+            });
+            Some((s, place))
         })
     }
     pub fn spot(&self, s: Slot, p: Place) -> Option<(&Spot, Rect)> {
@@ -958,10 +968,15 @@ impl Overlay {
     }
 
     /// Preview tiles retain a visual link with the app that owns them.
-    pub fn magnify(&self, app: Option<&str>, motion: Motion) {
+    pub fn magnify(&self, app: Option<&str>, pointer: Option<f32>, motion: Motion) {
         let centre = app.filter(|_| !motion.reduced).and_then(|id| {
             let surface = self.surface(Slot::Bar(Island::Apps))?;
-            surface.page.out.spots.iter().find(|s| s.pic.as_deref() == Some(id)).map(|s| s.r.cx() * self.scale)
+            surface.page.out.spots.iter().find(|s| s.pic.as_deref() == Some(id)).map(|s| {
+                let centre = s.r.cx();
+                // Ease through the inter-icon boundary while keeping the middle easy to target.
+                let delta = pointer.map_or(0.0, |x| x - surface.rect.x - centre);
+                (centre + delta.signum() * ((delta.abs() - 3.0).max(0.0) * 1.15).min(22.0)) * self.scale
+            })
         });
         let _ = self.lens.aim(centre, motion.follow());
     }

@@ -332,6 +332,10 @@ fn bare(id: &str, px: i32, light: bool) -> Option<Pixels> {
 
 /// The icon of an app id or of any file. `px` is the wanted size in pixels, `light` what it is to be seen on.
 pub fn icon(id: &str, px: i32, light: bool) -> Option<Pixels> {
+    if let Some(icon) = crate::chrome::icon(id, px) {
+        return Some(icon);
+    }
+    let id = if id.starts_with("chrome-profile:") { "Chrome" } else { id };
     if let Some(app) = id.strip_prefix(STEAM) {
         return steam_icon(app, px);
     }
@@ -474,6 +478,9 @@ fn steam_icon(app: &str, px: i32) -> Option<Pixels> {
 }
 
 pub fn launch(id: &str, admin: bool) -> bool {
+    if id.starts_with("chrome-profile:") {
+        return crate::chrome::launch(id, admin);
+    }
     if id.starts_with("steam:") {
         return crate::util::open(id);
     }
@@ -532,7 +539,11 @@ fn pin(list: &[u8]) -> Option<Shortcut> {
         if id.is_empty() {
             id = file.clone();
         }
-        let plain = prop(&i, &PKEY_Link_Arguments).is_empty();
+        let args = prop(&i, &PKEY_Link_Arguments);
+        if let Some(profile) = crate::chrome::id(&target, &args, &id) {
+            id = profile;
+        }
+        let plain = args.is_empty();
         (!id.is_empty()).then_some(Shortcut { id, program: if plain { target } else { String::new() }, file })
     }
 }
@@ -650,6 +661,11 @@ impl Drop for Source {
     }
 }
 
+/// Resolve the actual known folder, including OneDrive and moved Pictures folders.
+pub fn screenshots() -> Option<PathBuf> {
+    let path = unsafe { SHGetKnownFolderPath(&FOLDERID_Screenshots, KF_FLAG_DONT_VERIFY, None).ok().map(take) };
+    path.filter(|s| !s.is_empty()).map(PathBuf::from).or_else(|| known_dir(&FOLDERID_Pictures).map(|d| d.join("Screenshots")))
+}
 fn known_dir(id: &GUID) -> Option<PathBuf> {
     unsafe { SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok().map(take).filter(|p| !p.is_empty()).map(PathBuf::from) }
 }

@@ -238,6 +238,12 @@ impl Motion {
         }
     }
     /// Hover and press feedback drawn by the app itself.
+    pub fn hover(&self) -> Option<Spring> {
+        self.spring(62.0, 0.95)
+    }
+    pub fn hover_time(&self) -> Duration {
+        self.time(50.0)
+    }
     pub fn feedback(&self) -> Option<Spring> {
         self.spring(32.0, 1.0)
     }

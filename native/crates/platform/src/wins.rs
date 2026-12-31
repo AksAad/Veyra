@@ -101,11 +101,16 @@ fn on_taskbar(h: HWND) -> Option<Option<Aside>> {
     }
 }
 
-fn window_aumid(h: HWND) -> Option<String> {
+fn window_aumid(h: HWND, exe: &str) -> Option<String> {
     unsafe {
         let s: IPropertyStore = SHGetPropertyStoreForWindow(h).ok()?;
-        let v = s.GetValue(&PKEY_AppUserModel_ID).ok()?;
-        let t = v.to_string();
+        let t = s.GetValue(&PKEY_AppUserModel_ID).map(|v| v.to_string()).unwrap_or_default();
+        if exe.to_ascii_lowercase().ends_with("\\chrome.exe") {
+            let command = s.GetValue(&PKEY_AppUserModel_RelaunchCommand).map(|v| v.to_string()).unwrap_or_default();
+            if let Some(profile) = crate::chrome::id(exe, &command, &t) {
+                return Some(profile);
+            }
+        }
         (!t.is_empty()).then_some(t)
     }
 }
@@ -128,7 +133,8 @@ fn owner_of(h: HWND) -> Owner {
                 GetWindowThreadProcessId(c, Some(&mut pid));
             }
         }
-        Owner { aumid: window_aumid(h).or_else(|| process_aumid(pid)).unwrap_or_default(), exe: process_path(pid).unwrap_or_default(), pid }
+        let exe = process_path(pid).unwrap_or_default();
+        Owner { aumid: window_aumid(h, &exe).or_else(|| process_aumid(pid)).unwrap_or_default(), exe, pid }
     }
 }
 

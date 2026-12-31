@@ -2,9 +2,8 @@
 use smooth_core::agents::Agent;
 use smooth_core::color::Color;
 use smooth_core::config::Config;
-use smooth_core::date::{self, Date};
+use smooth_core::date::Date;
 use smooth_core::feeds::{self, Town, Weather};
-use smooth_core::i18n::tr;
 use smooth_core::ics::{self, Event};
 use smooth_core::removal::Remove;
 use smooth_core::stash::{is_shot, Picture, StashKind};
@@ -197,30 +196,83 @@ pub fn clips(link: &Link) -> Sender<()> {
 }
 /// The longer side of a picture that is looked at closely.
 pub const BIG: u32 = 720;
-/// Save a picture that was copied. It gets a name that says something wherever it is dragged to, in a
-/// folder of its own.
+/// Use the Windows snip if already saved. Bound the search to recent local PNGs.
+/// Never overwrite an existing file, even if it has the same name or hash.
+fn picture_in(dir: &std::path::Path, p: &Pixels, png: Option<&[u8]>, shot: bool) -> Option<std::path::PathBuf> {
+    use std::io::Write;
+    let sum = p.bgra.chunks(8).fold(p.w as u64 * 31 + p.h as u64, |h, c| {
+        let mut b = [0; 8];
+        b[..c.len()].copy_from_slice(c);
+        (h.rotate_left(5) ^ u64::from_le_bytes(b)).wrapping_mul(0x517c_c1b7_2722_0a95)
+    });
+    std::fs::create_dir_all(dir).ok()?;
+    let same = |path: &std::path::Path| {
+        let Some(s) = path.to_str() else { return false };
+        if let Some(bytes) = png {
+            if path.metadata().is_ok_and(|m| m.len() == bytes.len() as u64) && std::fs::read(path).is_ok_and(|b| b == bytes) {
+                return true;
+            }
+        }
+        os::image::load(s, 0).is_ok_and(|v| v.w == p.w && v.h == p.h && v.bgra == p.bgra)
+    };
+    if shot {
+        use std::os::windows::fs::MetadataExt;
+        let mut recent: Vec<_> = std::fs::read_dir(dir)
+            .ok()?
+            .flatten()
+            .filter_map(|e| {
+                let path = e.path();
+                if !path.extension()?.eq_ignore_ascii_case("png") {
+                    return None;
+                }
+                let m = e.metadata().ok()?;
+                // Avoid symlinks and offline/cloud placeholders.
+                if !m.is_file() || m.file_attributes() & 0x00441400 != 0 || m.len() > 64 << 20 {
+                    return None;
+                }
+                let age = m.modified().ok()?.elapsed().ok()?;
+                (age.as_secs() < 12).then_some((age, path))
+            })
+            .collect();
+        recent.sort_by_key(|a| a.0);
+        if let Some((_, path)) = recent.into_iter().take(4).find(|(_, f)| same(f)) {
+            return Some(path);
+        }
+    }
+    for i in 0..100 {
+        let what = if shot { "Screenshot" } else { "Picture" };
+        let suffix = if i == 0 { String::new() } else { format!(" ({i})") };
+        let file = dir.join(format!("{what} - {sum:016x}{suffix}.png"));
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(&file) {
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                if same(&file) {
+                    return Some(file);
+                }
+            }
+            Err(_) => return None,
+            Ok(mut f) => {
+                let saved = if let Some(b) = png {
+                    f.write_all(b).is_ok()
+                } else {
+                    drop(f);
+                    os::image::save_png(&file, p).is_ok()
+                };
+                if saved {
+                    return Some(file);
+                }
+                let _ = std::fs::remove_file(file);
+                return None;
+            }
+        }
+    }
+    None
+}
+
+/// Store references to normal pictures. Stash eviction must never remove these.
 fn keep_picture(p: &Pixels, png: Option<&[u8]>, from: &str) -> Option<Copied> {
     let shot = is_shot(from, os::keys::since_snip());
-    let dir = data_dir().join("stash");
-    // The same picture gets the same name, so copying it twice keeps it once.
-    let sum = p.bgra.as_chunks::<8>().0.iter().fold(p.w as u64 * 31 + p.h as u64, |h, c| (h.rotate_left(5) ^ u64::from_le_bytes(*c)).wrapping_mul(0x517c_c1b7_2722_0a95));
-    let own = dir.join(format!("{sum:016x}"));
-    // Versions before 0.4 had no folders.
-    let old = own.with_extension("png");
-    let there = || std::fs::read_dir(&own).ok()?.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e == "png"));
-    let path = match Some(old).filter(|o| o.exists()).or_else(there) {
-        Some(p) => p,
-        None => {
-            std::fs::create_dir_all(&own).ok()?;
-            let what = if shot { tr("Screenshot") } else { tr("Picture") };
-            let path = own.join(format!("{what} {}.png", date::stamp(os::util::local_now())));
-            match png {
-                Some(b) => smooth_core::store::write_atomic(&path, b).ok()?,
-                None => os::image::save_png(&path, p).ok()?,
-            }
-            path
-        }
-    };
+    let dir = os::apps::screenshots()?;
+    let path = picture_in(&dir, p, png, shot)?;
     let k = (BIG as f32 / p.w.max(p.h) as f32).min(1.0);
     Some(Copied {
         picture: Some(Picture { w: p.w, h: p.h, bytes: path.metadata().map_or(0, |m| m.len()), shot }),
@@ -651,6 +703,29 @@ pub fn load_settings(link: &Link) {
 mod tests {
     use super::*;
 
+    #[test]
+    fn pictures_reuse_windows_snips_without_replacing_files() {
+        use windows::Win32::System::Com::*;
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let dir = std::env::temp_dir().join(format!("veyra-pictures-{}-{}", std::process::id(), os::util::now()));
+        std::fs::create_dir(&dir).unwrap();
+        let p = Pixels { w: 1, h: 1, bgra: vec![42, 55, 128, 255] };
+        let snip = dir.join("Snipping Tool.png");
+        os::image::save_png(&snip, &p).unwrap();
+        let bytes = std::fs::read(&snip).unwrap();
+        assert_eq!(picture_in(&dir, &p, None, true).unwrap(), snip);
+        let photo = picture_in(&dir, &p, Some(&bytes), false).unwrap();
+        assert_eq!(picture_in(&dir, &p, None, false).unwrap(), photo);
+        assert_eq!(photo.parent(), Some(dir.as_path()));
+        std::fs::write(&photo, b"edited").unwrap();
+        let another = picture_in(&dir, &p, None, false).unwrap();
+        assert_ne!(photo, another);
+        assert_eq!(std::fs::read(&photo).unwrap(), b"edited");
+        for f in [photo, another, snip] {
+            std::fs::remove_file(f).unwrap();
+        }
+        std::fs::remove_dir(dir).unwrap();
+    }
     #[test]
     fn claude_app_file_finds_msix_and_picks_newest() {
         let base = std::env::temp_dir().join(format!("smooth-claude-test-{}", std::process::id()));

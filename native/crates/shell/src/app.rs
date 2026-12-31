@@ -1838,7 +1838,7 @@ impl App {
         let mut owner = HashMap::new();
         for (w, _) in &all {
             let was = st.owner.get(&w.hwnd).map_or("", |o| o);
-            let own = smooth_core::tasks::own_shortcut(&w.aumid, &st.shortcuts, &apps).map(str::to_string);
+            let own = if w.aumid.starts_with("chrome-profile:") { Some(w.aumid.clone()) } else { smooth_core::tasks::own_shortcut(&w.aumid, &st.shortcuts, &apps).map(str::to_string) };
             let id = own.unwrap_or_else(|| {
                 let app = match smooth_core::tasks::match_window(&w.aumid, &w.exe, &w.title, was, &apps, &shared) {
                     Some(i) => apps[i].0,

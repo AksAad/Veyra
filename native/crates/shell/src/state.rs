@@ -143,6 +143,7 @@ pub enum Slide {
     Seek,
     Tint,
     IconSize,
+    HoverSize,
     Distance,
     Size,
 }
@@ -727,6 +728,11 @@ impl State {
         smooth_core::tasks::match_app("", &exe, &apps).map_or(exe, |i| self.apps[i].id.clone())
     }
     pub fn app_name(&self, id: &str) -> String {
+        if id.starts_with("chrome-profile:") {
+            if let Some(profile) = os::chrome::directory(id) {
+                return format!("Chrome · {profile}");
+            }
+        }
         if let Some(a) = self.app(id) {
             return a.name.clone();
         }

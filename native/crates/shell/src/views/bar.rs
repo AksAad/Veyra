@@ -676,7 +676,7 @@ fn windows_buttons(f: &mut Flow, ctx: Ctx) {
             let a = r.center(40.0, 40.0);
             ui.p.fill(rect(a.cx() - 6.0, a.cy() - 11.0, 18.0, 16.0), 1.5, ui.c.text);
             ui.p.fill(rect(a.cx() - 12.0, a.cy() - 5.0, 18.0, 16.0), 1.5, if ui.c.dark { rgb(0x858585) } else { rgb(0xb0b0b0) });
-            let s = ui.spot(a, "Task View", 4.0, Act::TaskView);
+            let s = ui.spot(a, "Task View", 20.0, Act::TaskView);
             s.tip = Some("Task View".into());
             s.alt = Act::Open(What::Widget(Island::Apps));
         });
@@ -691,7 +691,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     f.add(slot(st), |ui, r| {
         let a = if compact { r.center(40.0, 40.0) } else { r.center(36.0, 32.0) };
         ui.out.sprites.push(Sprite { key: START.into(), r: a.center(icon, icon), draw: Drawn::Mark, magnify: true });
-        let s = ui.spot(a, tr("Start"), 4.0, Act::Toggle(What::Start));
+        let s = ui.spot(a, tr("Start"), a.h / 2.0, Act::Toggle(What::Start));
         s.alt = Act::Open(What::Menu(Menu::Power));
         s.pic = Some(START.into());
     });
@@ -708,11 +708,14 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
             let open = if t.windows.is_empty() { String::new() } else { format!(", {}", plural(t.windows.len() as u64, "window", "windows")) };
             let a = if compact { r.center(40.0, 40.0) } else { r.center(38.0, 34.0) };
             if compact && on {
-                ui.p.fill(a, 4.0, c.card);
-                ui.p.stroke(a, 4.0, 0.8, c.line);
+                ui.p.fill(a, a.h / 2.0, c.card);
+                ui.p.stroke(a, a.h / 2.0, 0.8, c.line);
             }
-            let s = ui.spot(a, &format!("{name}{open}"), if compact { 4.0 } else { 11.0 }, Act::App(t.id.clone()));
+            let s = ui.spot(a, &format!("{name}{open}"), a.h / 2.0, Act::App(t.id.clone()));
             s.alt = Act::Open(What::Menu(Menu::App(t.id.clone())));
+            if st.cfg.bar.magnify {
+                s.glow = None;
+            }
             s.tip = st.cfg.bar.labels.then(|| name.clone());
             s.drag = Some(t.id.clone());
             s.pic = s.drag.clone();
@@ -1082,7 +1085,7 @@ mod tests {
         use smooth_core::config::Bar;
         let slot = rect(0.0, 0.0, SLOT, PILL_H);
         for size in [Bar::ICON_SIZE_MIN, 26.0, Bar::ICON_SIZE_MAX] {
-            let big = size * crate::surface::GROWTH;
+            let big = size * Bar::default().hover_scale();
             let (icon, dot) = places(slot, size, Edge::Bottom);
             assert!(icon.bottom() <= dot && icon.bottom() - big < icon.y);
             let (icon, dot) = places(slot, size, Edge::Top);

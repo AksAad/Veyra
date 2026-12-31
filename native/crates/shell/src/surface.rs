@@ -43,8 +43,8 @@ fn tile(k: f32) -> f32 {
 }
 /// How wide the edge is that a list can be dragged by.
 const GRIP: f32 = 8.0;
-/// How much an icon grows right under the pointer.
-pub const GROWTH: f32 = 1.48;
+#[cfg(test)]
+const GROWTH: f32 = 1.5;
 
 /// A point outside the image lifts the whole icon off its running indicator.
 fn dock_origin(height: f32, edge: Edge) -> f32 {
@@ -248,6 +248,7 @@ impl Body {
 /// A sprite on screen. A picture has two parts: the outer one glides to its place and grows under
 /// the pointer, the picture inside gives way and hops.
 struct Live {
+    lens: Option<(f32, Edge)>,
     sprite: Sprite,
     pic: Option<(ContainerVisual, Layer)>,
     dot: Option<Frame>,
@@ -426,7 +427,7 @@ impl Page {
                     kids.InsertAtTop(&f.visual)?;
                     self.ring = Some(f);
                 }
-                let spring = ring_spring(cx.motion.follow(), !self.out.thumbs.is_empty());
+                let spring = ring_spring(cx.motion.hover(), !self.out.thumbs.is_empty());
                 self.ring.as_ref().unwrap().go(px(r, k), q * k, spring, Duration::ZERO)?;
             }
             None => {
@@ -508,7 +509,7 @@ impl Page {
             let r = px(s.r, k);
             let was = old.remove(&s.key);
             let fresh = was.is_none();
-            let mut live = was.unwrap_or(Live { sprite: s.clone(), pic: None, dot: None });
+            let mut live = was.unwrap_or(Live { lens: None, sprite: s.clone(), pic: None, dot: None });
             let q = r.h / 2.0;
             match &s.draw {
                 Drawn::Dot(col) => {
@@ -548,12 +549,19 @@ impl Page {
                         let ground = if s.draw == Drawn::Mark { r.h / 2.0 } else { self.ground(cx, r.h) };
                         l.visual.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: ground, Z: 0.0 })?;
                     }
-                    if (fresh || changed) && s.magnify {
+                    let bar = &cx.st.cfg.bar;
+                    let lens = (s.magnify && bar.magnify && !cx.motion.reduced).then_some((bar.hover_scale(), bar.edge));
+                    if fresh || changed || lens != live.lens {
                         holder.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: dock_origin(r.h, cx.st.cfg.bar.edge), Z: 0.0 })?;
-                        if cx.st.cfg.bar.magnify && !cx.motion.reduced {
-                            let growth = GROWTH.min(42.0 / s.r.w);
-                            cx.lens.attach(&holder.cast()?, 82.0 * k, growth)?;
+                        if let Some((growth, _)) = lens {
+                            cx.lens.attach(&holder.cast()?, &l.visual.cast()?, 94.0 * k, growth)?;
+                        } else if live.lens.is_some() {
+                            holder.StopAnimation(h!("Scale"))?;
+                            holder.SetScale(Vector3 { X: 1.0, Y: 1.0, Z: 1.0 })?;
+                            l.visual.StopAnimation(h!("Offset.X"))?;
+                            l.visual.SetOffset(Vector3::default())?;
                         }
+                        live.lens = lens;
                     }
                     if self.held.as_deref() != Some(&s.key) {
                         glide(holder, r.x, r.y, cx.motion.follow().filter(|_| !fresh))?;
@@ -743,7 +751,7 @@ impl Page {
     pub fn hover(&mut self, cx: &Cx, p: Option<Place>) -> Result<()> {
         let k = cx.scale;
         let glow = p.and_then(|p| self.spot(p).and_then(|s| Some((p, s.r, s.glow?))));
-        let (time, spring) = (cx.motion.content_in().mul_f32(0.6), cx.motion.feedback());
+        let (time, spring) = (cx.motion.hover_time(), cx.motion.hover());
         // Within a list the highlight slides, across the page it does not.
         let near = |f: &Frame, r: Rect| spring.filter(|_| f.at().is_some_and(|a| hover_neighbors(a, r)));
         match glow {

@@ -121,10 +121,13 @@ impl App {
         let ours = file("stash");
         for p in gone {
             let path = std::path::Path::new(&p);
-            if path.starts_with(&ours) {
+            {
                 let mut icons = self.st.icons.borrow_mut();
                 icons.remove(&format!("preview:{p}"));
                 icons.remove(&format!("{BIG}{p}"));
+            }
+            // Only legacy, private cache files are ours to delete.
+            if path.strip_prefix(&ours).is_ok_and(|tail| tail.components().all(|c| matches!(c, std::path::Component::Normal(_)))) {
                 let _ = std::fs::remove_file(path);
                 // Its folder goes with it; one that is not empty stays by itself.
                 if let Some(dir) = path.parent().filter(|d| *d != ours) {

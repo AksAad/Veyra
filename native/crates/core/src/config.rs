@@ -306,6 +306,7 @@ pub struct Bar {
     /// App icon size in device-independent pixels.
     pub icon_size: f32,
     pub magnify: bool,
+    pub hover_percent: u16,
     pub middle_click_closes: bool,
     pub labels: bool,
     /// Show a window whole while pointing at its preview.
@@ -485,6 +486,7 @@ impl Bar {
         }
         self.screens.retain(|_, s| *s != OnScreen::default());
         self.distance = if self.distance.is_finite() { self.distance.clamp(0.0, Bar::DISTANCE_MAX).round() } else { 8.0 };
+        self.hover_percent = self.hover_percent.clamp(110, 200);
         self.icon_size = if self.icon_size.is_finite() { self.icon_size.clamp(Bar::ICON_SIZE_MIN, Bar::ICON_SIZE_MAX).round() } else { 26.0 };
     }
 }
@@ -492,6 +494,20 @@ impl Bar {
 impl Bar {
     pub const DISTANCE_MAX: f32 = 24.0;
     pub const ICON_SIZE_MIN: f32 = 16.0;
+    pub fn hover_scale(&self) -> f32 {
+        if self.magnify {
+            self.hover_percent.clamp(110, 200) as f32 / 100.0
+        } else {
+            1.0
+        }
+    }
+    pub fn hover_clearance(&self) -> f32 {
+        if !self.magnify {
+            return 10.0;
+        }
+        // Account for the lift and the scaled half-height above the centre.
+        (self.icon_size * (0.5 + 1.42 * (self.hover_scale() - 1.0)) - 12.0).max(16.0)
+    }
     pub const ICON_SIZE_MAX: f32 = 32.0;
 }
 
@@ -705,6 +721,7 @@ impl Default for Bar {
             backing: Backing::Off,
             icon_size: 26.0,
             magnify: true,
+            hover_percent: 150,
             middle_click_closes: false,
             labels: true,
             peek: false,
@@ -999,6 +1016,16 @@ mod tests {
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
     }
 
+    #[test]
+    fn hover_limits_are_independent_of_icon_size() {
+        for (saved, want) in [(90, 110), (165, 165), (205, 200)] {
+            let c = Config::parse(&format!("[bar]\nhover_percent = {saved}\nicon_size = 32"));
+            assert_eq!(c.bar.hover_percent, want);
+            assert_eq!(c.bar.icon_size, 32.0);
+            assert!(c.bar.hover_clearance() <= 54.0);
+        }
+        assert_eq!(Config::parse("[bar]").bar.hover_scale(), 1.5);
+    }
     #[test]
     fn tray_pins_keep_their_order_and_their_place_on_the_bar() {
         let mut c = Config::parse("[bar]\norder = [\"status\", \"pill\", \"apps\"]");
