@@ -1332,10 +1332,13 @@ impl App {
                     self.dirty |= topic::SOUND;
                 }
             }
-            Msg::Schemes((mode, plans)) => {
-                if (st.mode, &st.plans) != (mode, &plans) {
-                    (st.mode, st.plans) = (mode, plans);
+            Msg::Schemes((modes, plans, failed)) => {
+                if (st.modes, &st.plans) != (modes, &plans) {
+                    (st.modes, st.plans) = (modes, plans);
                     self.dirty |= topic::POWER;
+                }
+                if failed {
+                    self.say(tr("Power"), "Windows could not apply that power mode");
                 }
             }
             Msg::InUse(v) => {

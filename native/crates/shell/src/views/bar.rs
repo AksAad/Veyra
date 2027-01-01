@@ -242,10 +242,10 @@ pub fn volume_glyph(st: &State) -> char {
 }
 pub fn battery_glyph(b: &smooth_platform::power::Battery) -> char {
     let i = (b.percent as usize + 5) / 10;
-    if b.plugged {
-        g::CHARGING[i.min(10)]
-    } else if b.saver {
+    if b.saver {
         g::SAVER[i.min(10)]
+    } else if b.plugged {
+        g::CHARGING[i.min(10)]
     } else {
         g::BATTERY[i.min(10)]
     }
@@ -426,7 +426,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                             (Symbol::Network, _) => f.icon(net_glyph(st), 15.0, if st.net.online { c.text } else { c.dim }),
                             (Symbol::Sound, _) => f.icon(volume_glyph(st), 15.0, if st.sound.muted { c.dim } else { c.text }),
                             (Symbol::Battery, Some(b)) => {
-                                if st.cfg.bar.compact && !b.plugged {
+                                if st.cfg.bar.compact && !b.plugged && !b.saver {
                                     f.add(21.0, |ui, r| {
                                         let a = r.center(18.0, 10.0);
                                         ui.p.stroke(a, 2.4, 1.1, c.text);
@@ -437,7 +437,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                                         }
                                     });
                                 } else {
-                                    f.icon(battery_glyph(b), 17.0, battery_color(b, &c, c.text));
+                                    f.add(21.0, |ui, r| ui.p.icon(battery_glyph(b), r, if b.saver { 19.0 } else { 17.0 }, battery_color(b, &c, c.text)));
                                 }
                                 let low = b.percent <= Status::LOW && !b.plugged;
                                 let number = match st.cfg.status.battery_percent {
@@ -1185,6 +1185,7 @@ mod tests {
         assert_eq!(look(48, false, false, false), (g::BATTERY[5], c.text));
         assert_eq!(look(62, true, true, false), (g::CHARGING[6], c.good));
         assert_eq!(look(100, false, true, false), (g::CHARGING[10], c.text), "full and plugged in all day is no news");
+        assert_eq!(look(60, true, true, true), (g::SAVER[6], c.warn));
         assert_eq!(look(18, false, false, true), (g::SAVER[2], c.warn));
         assert_eq!(look(8, false, false, true), (g::SAVER[1], c.bad), "nearly empty counts for more");
     }

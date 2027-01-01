@@ -282,6 +282,11 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             What::Quick(Quick::Vpn)
         }
         "sound" => What::Quick(Quick::Sound),
+        "power-saver" => {
+            st.battery.as_mut()?.saver = true;
+            st.modes = os::power::Modes::Separate { battery: os::power::Mode::Efficiency, plugged: os::power::Mode::Performance };
+            What::Quick(Quick::Power)
+        }
         "power" => What::Quick(Quick::Power),
         "weather" => What::Weather,
         "menu" => What::Menu(Menu::App("Notes".into())),
@@ -769,7 +774,7 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     st.screens = vec![os::power::Screen { monitor: 1, level: 0.7 }];
     st.displays = [(1, "DELL U2723QE"), (2, "LG ULTRAGEAR (1)"), (3, "LG ULTRAGEAR (2)")].map(|(monitor, name)| Display { monitor, key: name.into(), name: name.into() }).to_vec();
     st.bars = vec![1, 2, 3];
-    st.mode = Some(os::power::Mode::Balanced);
+    st.modes = os::power::Modes::Separate { battery: os::power::Mode::Balanced, plugged: os::power::Mode::Performance };
     st.can_hibernate = true;
     st.night = Some(true);
     st.plans = vec![os::power::Plan { id: 1, name: "Balanced".into(), active: true }, os::power::Plan { id: 2, name: "High performance".into(), active: false }];

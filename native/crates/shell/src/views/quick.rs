@@ -6,7 +6,7 @@ use smooth_core::config::{Theme, Tile};
 use smooth_core::i18n::tr;
 use smooth_core::{rect, Rect};
 use smooth_platform::net::{Bluetooth, Wifi};
-use smooth_platform::power::Mode;
+use smooth_platform::power::{Mode, Modes, Source};
 use smooth_platform::vpn;
 use std::rc::Rc;
 
@@ -175,7 +175,12 @@ pub fn size(st: &State, ctx: Ctx, q: Quick) -> (f32, f32) {
         Quick::Tray => (PAD * 2.0 + 48.0 + tray(st).len().max(1) as f32 * 46.0).min(500.0),
         Quick::Sound => (PAD * 2.0 + 48.0 + 28.0 + st.sound.devices.len() as f32 * 44.0 + 44.0 + session_height(st)).min(620.0),
         Quick::Power => {
-            let above = if st.battery.is_some() { 76.0 } else { 0.0 } + if st.mode.is_some() { 28.0 + 40.0 + 12.0 } else { 0.0 };
+            let above = if st.battery.is_some() { 76.0 } else { 0.0 }
+                + match st.modes {
+                    Modes::Unavailable => 44.0,
+                    Modes::Current(_) => 80.0,
+                    Modes::Separate { .. } => 160.0,
+                };
             PAD * 2.0 + 48.0 + above + 28.0 + (st.plans.len() as f32 * 42.0).min(260.0) + 44.0
         }
     };
@@ -317,9 +322,10 @@ fn wide_tile(ui: &mut Ui, r: Rect, t: Tile) {
             wide(ui, r, t, glyph, tr("Sound"), out.map_or(tr("No output"), |d| &d.name), !st.sound.muted && out.is_some(), Act::Mute, Some(open(Quick::Sound)));
         }
         Tile::Power => {
-            let plan = st.mode.map(mode_name).or(st.plans.iter().find(|p| p.active).map(|p| p.name.as_str())).unwrap_or("");
-            let saver = st.battery.is_some_and(|b| b.saver) || st.mode == Some(Mode::Efficiency);
-            wide(ui, r, t, if saver { g::LEAF } else { g::SPEED }, tr("Power"), plan, saver, open(Quick::Power), Some(open(Quick::Power)));
+            let mode = st.modes.active(st.battery.is_none_or(|b| b.plugged));
+            let saver = st.battery.is_some_and(|b| b.saver);
+            let plan = if saver { tr("Battery saver") } else { mode.map(mode_name).or(st.plans.iter().find(|p| p.active).map(|p| p.name.as_str())).unwrap_or("") };
+            wide(ui, r, t, if saver { g::LEAF } else { g::SPEED }, tr("Power"), plan, saver || mode == Some(Mode::Efficiency), open(Quick::Power), Some(open(Quick::Power)));
         }
         Tile::Vpn => {
             let on = n.vpns.iter().find(|v| v.connected);
@@ -473,12 +479,17 @@ fn main(ui: &mut Ui, mut a: Rect) {
 
 /// What the battery is doing, in words.
 pub fn battery(b: &smooth_platform::power::Battery) -> String {
-    if b.charging {
+    let state = if b.charging {
         tr("Charging").to_string()
     } else if b.plugged {
         tr("Plugged in").to_string()
     } else {
         b.minutes.map_or(tr("On battery").to_string(), |m| tr("{} left").replace("{}", &smooth_core::i18n::span(m as i64 * 60)))
+    };
+    if b.saver {
+        format!("{} · {state}", tr("Battery saver"))
+    } else {
+        state
     }
 }
 
@@ -566,6 +577,29 @@ fn bluetooth(ui: &mut Ui, mut a: Rect) {
     }
 }
 
+fn mode_row(ui: &mut Ui, a: &mut Rect, source: Source, selected: Mode, active: bool) {
+    let title = match source {
+        Source::Battery => tr("On battery"),
+        Source::Plugged => tr("Plugged in"),
+        Source::Current => tr("Mode"),
+    };
+    let mut header = a.cut_top(28.0).inset(4.0, 0.0);
+    if active && source != Source::Current {
+        ui.center("In use", header.cut_right(48.0), 12.0, 600, ui.c.accent);
+    }
+    ui.text(title, header, 12.5, 600, ui.c.dim);
+    let items = [Mode::Efficiency, Mode::Balanced, Mode::Performance].map(|m| {
+        let name = if m == Mode::Efficiency { "Power efficiency" } else { mode_name(m) };
+        (name.to_string(), m == selected, Act::Mode(source, m))
+    });
+    let start = ui.out.spots.len();
+    ui.segments(a.cut_top(40.0), &items);
+    for spot in &mut ui.out.spots[start..] {
+        spot.detail = title.into();
+    }
+    a.cut_top(12.0);
+}
+
 fn power(ui: &mut Ui, mut a: Rect) {
     let (st, c) = (ui.st, ui.c);
     head(ui, &mut a, tr("Power"), None);
@@ -577,15 +611,24 @@ fn power(ui: &mut Ui, mut a: Rect) {
         let ring = r.cut_left(44.0);
         let col = battery_color(b, &c, c.good);
         ui.p.ring(ring.cx(), ring.cy(), 18.0, 4.5, b.percent as f32 / 100.0, col, c.track);
+        if b.saver {
+            ui.p.icon(g::LEAF, ring, 16.0, col);
+        }
         r.cut_left(12.0);
+        ui.icon_button(r.cut_right(32.0).center(32.0, 32.0), g::SETTINGS, "Battery saver settings", page(Tile::BatterySaver));
         ui.text(&smooth_core::i18n::percent(b.percent), rect(r.x, r.cy() - 21.0, r.w, 22.0), 17.0, 600, c.text);
         ui.text(&battery(b), rect(r.x, r.cy() + 2.0, r.w, 18.0), 12.5, 400, c.dim);
     }
-    if let Some(m) = st.mode {
-        ui.text(tr("Mode"), a.cut_top(28.0).inset(4.0, 0.0), 12.5, 600, c.dim);
-        let items: Vec<_> = [Mode::Efficiency, Mode::Balanced, Mode::Performance].into_iter().map(|x| (mode_name(x).to_string(), x == m, Act::Mode(x))).collect();
-        ui.segments(a.cut_top(40.0), &items);
-        a.cut_top(12.0);
+    match st.modes {
+        Modes::Separate { battery, plugged } => {
+            let ac = st.battery.is_some_and(|b| b.plugged);
+            mode_row(ui, &mut a, Source::Battery, battery, !ac);
+            mode_row(ui, &mut a, Source::Plugged, plugged, ac);
+        }
+        Modes::Current(m) => mode_row(ui, &mut a, Source::Current, m, true),
+        Modes::Unavailable => {
+            ui.text("Power modes require a compatible Windows plan.", a.cut_top(44.0).inset(4.0, 0.0), 12.5, 400, c.dim);
+        }
     }
     ui.text(tr("Plan"), a.cut_top(28.0).inset(4.0, 0.0), 12.5, 600, c.dim);
     ui.button(a.cut_bottom(36.0), None, tr("Power settings"), Kind::Normal, Act::Url("ms-settings:powersleep".into()));
@@ -811,6 +854,43 @@ fn sessions(ui: &mut Ui, mut a: Rect) {
 mod tests {
     use super::*;
 
+    #[test]
+    fn saver_and_efficiency_are_independent_of_workspaces() {
+        use crate::ui::tests::{screen, state, Easel};
+        let mut st = state();
+        st.battery = Some(smooth_platform::power::Battery { percent: 63, charging: false, plugged: false, saver: false, minutes: None });
+        let modes = Modes::Separate { battery: Mode::Efficiency, plugged: Mode::Balanced };
+        st.modes = modes;
+        assert_eq!(battery(st.battery.as_ref().unwrap()), "On battery");
+        st.battery.as_mut().unwrap().saver = true;
+        st.cfg.switch_workspace(1);
+        assert_eq!(st.modes, modes);
+        assert!(battery(st.battery.as_ref().unwrap()).contains("Battery saver"));
+        assert_eq!(modes.active(false), Some(Mode::Efficiency));
+        assert_eq!(modes.active(true), Some(Mode::Balanced));
+        let easel = Easel::new();
+        let ctx = screen(1080.0);
+        let out = easel.draw(&st, ctx, size(&st, ctx, Quick::Power), |ui| draw(ui, Quick::Power));
+        for (source, selected) in [(Source::Battery, Mode::Efficiency), (Source::Plugged, Mode::Balanced)] {
+            for mode in [Mode::Efficiency, Mode::Balanced, Mode::Performance] {
+                let spot = out.spots.iter().find(|s| matches!(s.act,Act::Mode(a,b) if a==source && b==mode)).unwrap();
+                assert!(spot.role == Role::Radio(mode == selected));
+            }
+        }
+    }
+    #[test]
+    fn power_modes_fall_back_to_one_source_or_windows_settings() {
+        use crate::ui::tests::{screen, state, Easel};
+        let mut st = state();
+        let easel = Easel::new();
+        let ctx = screen(1080.0);
+        for (modes, n) in [(Modes::Current(Mode::Balanced), 3), (Modes::Unavailable, 0)] {
+            st.modes = modes;
+            let out = easel.draw(&st, ctx, size(&st, ctx, Quick::Power), |ui| draw(ui, Quick::Power));
+            assert_eq!(out.spots.iter().filter(|s| matches!(s.act, Act::Mode(Source::Current, _))).count(), n);
+            assert!(out.spots.iter().any(|s| matches!(&s.act,Act::Url(url) if url=="ms-settings:powersleep")));
+        }
+    }
     #[test]
     fn every_paired_device_answers_a_click() {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };

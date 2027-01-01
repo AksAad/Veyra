@@ -460,10 +460,11 @@ impl App {
                 let _ = self.to.audio.send(audio::Cmd::SessionMute(exe, on));
                 self.dirty |= topic::SOUND;
             }
-            Act::Mode(m) => {
-                self.st.mode = Some(m);
-                let _ = self.to.power.send(power::Pick::Mode(m));
-                self.dirty |= topic::POWER;
+            Act::Mode(source, m) => {
+                // Wait for the Windows readback before changing the selected segment.
+                if self.to.power.send(power::Pick::Mode(source, m)).is_err() {
+                    self.say(tr("Power"), tr("That did not work"));
+                }
             }
             Act::Plan(id) => {
                 self.st.plans.iter_mut().for_each(|p| p.active = p.id == id);

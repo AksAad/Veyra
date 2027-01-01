@@ -51,36 +51,83 @@ fn powrprof(name: PCSTR) -> Option<unsafe extern "system" fn() -> isize> {
 }
 type Read = unsafe extern "system" fn(*mut GUID) -> u32;
 type Write = unsafe extern "system" fn(*const GUID) -> u32;
-/// What reads and writes the mode, belonging together. Newer versions of Windows remember one for the mains and one for
-/// the battery, and what is in effect may be another: reading that would undo every choice in the interface.
-fn modes() -> Option<(Read, Write)> {
-    let own = match ac_plugged().unwrap_or(true) {
-        true => (s!("PowerGetUserConfiguredACPowerMode"), s!("PowerSetUserConfiguredACPowerMode")),
-        false => (s!("PowerGetUserConfiguredDCPowerMode"), s!("PowerSetUserConfiguredDCPowerMode")),
-    };
-    let set = s!("PowerSetActiveOverlayScheme");
-    [own, (s!("PowerGetActualOverlayScheme"), set), (s!("PowerGetEffectiveOverlayScheme"), set)].into_iter().find_map(|(get, set)| unsafe {
-        Some((std::mem::transmute::<unsafe extern "system" fn() -> isize, Read>(powrprof(get)?), std::mem::transmute::<unsafe extern "system" fn() -> isize, Write>(powrprof(set)?)))
-    })
+/// Windows owns these preferences. The shell never stores them in a workspace.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    Battery,
+    Plugged,
+    Current,
 }
-/// The slider in Windows' power settings. `None` when the current plan has no modes.
-pub fn mode() -> Option<Mode> {
+
+fn pair(get: PCSTR, set: PCSTR) -> Option<(Read, Write)> {
+    unsafe { Some((std::mem::transmute::<unsafe extern "system" fn() -> isize, Read>(powrprof(get)?), std::mem::transmute::<unsafe extern "system" fn() -> isize, Write>(powrprof(set)?))) }
+}
+fn modes(source: Source) -> Option<(Read, Write)> {
+    match source {
+        Source::Plugged => pair(s!("PowerGetUserConfiguredACPowerMode"), s!("PowerSetUserConfiguredACPowerMode")),
+        Source::Battery => pair(s!("PowerGetUserConfiguredDCPowerMode"), s!("PowerSetUserConfiguredDCPowerMode")),
+        Source::Current => {
+            let set = s!("PowerSetActiveOverlayScheme");
+            pair(s!("PowerGetActualOverlayScheme"), set).or_else(|| pair(s!("PowerGetEffectiveOverlayScheme"), set))
+        }
+    }
+}
+fn read_mode(source: Source) -> Option<Mode> {
     let mut g = GUID::zeroed();
-    (active_plan().is_none_or(|p| has_modes(&p)) && unsafe { modes()?.0(&mut g) } == 0).then_some(match g {
-        EFFICIENCY => Mode::Efficiency,
-        BEST | BETTER => Mode::Performance,
-        _ => Mode::Balanced,
-    })
+    if unsafe { modes(source)?.0(&mut g) } != 0 {
+        return None;
+    }
+    match g {
+        EFFICIENCY => Some(Mode::Efficiency),
+        BEST | BETTER => Some(Mode::Performance),
+        _ if g == GUID::zeroed() => Some(Mode::Balanced),
+        _ => None,
+    }
 }
-fn set_mode(m: Mode) {
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Modes {
+    #[default]
+    Unavailable,
+    Current(Mode),
+    Separate {
+        battery: Mode,
+        plugged: Mode,
+    },
+}
+
+impl Modes {
+    pub fn active(self, ac: bool) -> Option<Mode> {
+        match self {
+            Self::Unavailable => None,
+            Self::Current(m) => Some(m),
+            Self::Separate { battery, plugged } => Some(if ac { plugged } else { battery }),
+        }
+    }
+}
+fn preferences() -> Modes {
+    if active_plan().is_some_and(|p| !has_modes(&p)) {
+        return Modes::Unavailable;
+    }
+    if battery().is_some() {
+        if let (Some(battery), Some(plugged)) = (read_mode(Source::Battery), read_mode(Source::Plugged)) {
+            return Modes::Separate { battery, plugged };
+        }
+    }
+    read_mode(Source::Current).map_or(Modes::Unavailable, Modes::Current)
+}
+pub fn mode() -> Option<Mode> {
+    preferences().active(ac_plugged().unwrap_or(true))
+}
+
+fn set_mode(source: Source, m: Mode) -> bool {
     let g = match m {
         Mode::Efficiency => EFFICIENCY,
         Mode::Balanced => GUID::zeroed(),
         Mode::Performance => BEST,
     };
-    if let Some((_, write)) = modes() {
-        unsafe { write(&g) };
-    }
+    // Never substitute the active source for a requested AC or DC write.
+    modes(source).is_some_and(|(_, write)| unsafe { write(&g) == 0 })
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -131,27 +178,29 @@ fn set_plan(id: u128) {
 #[derive(Clone, Copy, Debug)]
 pub enum Pick {
     Refresh,
-    Mode(Mode),
+    Mode(Source, Mode),
     Plan(u128),
 }
 /// Sets and tells the mode and the plans away from the interface: Windows takes a third of a second to say which mode is on.
-pub fn schemes(post: Post<(Option<Mode>, Vec<Plan>)>) -> Sender<Pick> {
+pub fn schemes(post: Post<(Modes, Vec<Plan>, bool)>) -> Sender<Pick> {
     let (tx, rx) = channel::<Pick>();
     crate::util::thread("schemes", move || {
         let mut next = rx.recv().ok();
+        let mut failed = false;
         while let Some(first) = next {
             for p in std::iter::once(first).chain(rx.try_iter()) {
                 match p {
                     Pick::Refresh => {}
-                    Pick::Mode(m) => set_mode(m),
+                    Pick::Mode(source, m) => failed |= !set_mode(source, m),
                     Pick::Plan(id) => set_plan(id),
                 }
             }
-            let now = (mode(), plans());
+            let now = (preferences(), plans(), failed);
             // What was picked meanwhile makes this answer an old one.
             next = rx.try_recv().ok();
             if next.is_none() {
                 post(now);
+                failed = false;
                 next = rx.recv().ok();
             }
         }
@@ -449,7 +498,7 @@ mod tests {
     }
     #[test]
     fn there_is_a_way_to_read_the_mode() {
-        let (read, _) = modes().unwrap();
+        let (read, _) = modes(Source::Current).unwrap();
         assert_eq!(unsafe { read(&mut GUID::zeroed()) }, 0);
     }
     #[test]
