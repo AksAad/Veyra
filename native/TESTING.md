@@ -1,4 +1,14 @@
-# Native 0.6.5 checks
+# Native 0.6.6 checks
+
+## Device power and workspace settings
+
+The native suite passed 507 tests. Four opt-in checks were excluded. Simulated cases cover normal, critical, charging and saver states, fallback when a plan lacks power modes, independent AC and battery selections and switching workspaces while saver is enabled.
+
+On the test laptop, the native preview selected Power efficiency for the inactive plugged-in source. Windows reported the efficiency GUID and the unchanged active battery preference. The original plugged-in preference was restored and verified. Saver visuals use sample data. The test did not toggle the system saver or disconnect hardware.
+
+On Windows laptops that support separate preferences, run `./verify.ps1 -Profile release -SeparatePower` to check the six options and the selected values without writing any power settings.
+
+## 0.6.5 checks
 
 ## Dock motion
 

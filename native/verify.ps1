@@ -1,5 +1,5 @@
 # Run from the native directory in a fresh PowerShell 7 process on an English Windows desktop.
-param([ValidateSet('fast','release')][string]$Profile = 'fast', [switch]$Replace, [switch]$Crash, [switch]$MeasureDock)
+param([ValidateSet('fast','release')][string]$Profile = 'fast', [switch]$Replace, [switch]$Crash, [switch]$MeasureDock, [switch]$SeparatePower)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/desktop-probe.ps1"
 if ($Crash -and !$Replace){throw 'Crash check requires replacement'}
@@ -157,6 +157,20 @@ try {
             continue
         }
         Invoke-VeyraButton $label
+        if($SeparatePower -and $name -eq 'Power'){
+            Assert-VeyraControl '^Battery saver settings$'
+            foreach($source in 'On battery','Plugged in'){
+                $selected=0
+                foreach($mode in 'Power efficiency','Balanced','Performance'){
+                    $item=Find-VeyraNode "^$mode, $source`$"
+                    if($item.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected){
+                        "$source selected $mode"
+                        $selected++
+                    }
+                }
+                if($selected -ne 1){throw "Expected one mode for $source"}
+            }
+        }
         Invoke-VeyraButton '^Back$'
     }
     Invoke-VeyraButton '^Customize$'
@@ -192,6 +206,8 @@ try {
             Invoke-VeyraButton '^Delete Design$'
             Invoke-VeyraButton '^Delete workspace$'
             Assert-VeyraControl '^Save$'
+            $null=Find-VeyraNode '^Manage, Apps and pins,'
+            $null=Find-VeyraNode '^Edit, Home and focus,'
         }
         if ($tab -eq 'Apps and windows') {
             $range=[Windows.Automation.RangeValuePattern]::Pattern

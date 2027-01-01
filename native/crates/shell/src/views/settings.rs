@@ -352,7 +352,26 @@ fn workspaces(l: &mut List) {
             l.ui.icon_button(delete, g::DELETE, &format!("Delete {}", p.name), Act::Open(What::Menu(Menu::RemoveWorkspace(idx))));
         }
     }
-    l.note("Each workspace keeps its own pins, appearance, quick settings, Home and alerts. Clipboard history, accounts and Windows integration stay shared.");
+    l.note("Windows power modes and battery saver apply to the entire device. Clipboard history, accounts and permissions stay shared.");
+    l.section("Current workspace settings");
+    let st = l.ui.st;
+    let cfg = &st.cfg;
+    let pins = st.pins().len();
+    let start = cfg.bar.start_pins.as_ref().map_or(pins, Vec::len);
+    let open = |page| Act::Open(What::Settings(page));
+    l.button("Apps and pins", &format!("{pins} on the taskbar · {start} in Start · {} hidden", cfg.bar.hidden_apps.len()), "Manage", open(Page::Apps));
+    let hover = if cfg.bar.magnify { format!("{}% hover", cfg.bar.hover_percent) } else { "Hover off".to_string() };
+    l.button("Taskbar layout", &format!("{} px icons · {hover}", cfg.bar.icon_size), "Layout", open(Page::Bar));
+    let theme = match cfg.look.theme {
+        Theme::Dark => "Dark",
+        Theme::Light => "Light",
+        _ => "Automatic",
+    };
+    l.button("Workspace appearance", &format!("{theme} · {}", if cfg.look.font.is_empty() { "System font" } else { &cfg.look.font }), "Customize", open(Page::Look));
+    l.button("Home and focus", &format!("{} min focus sessions", cfg.home.focus_minutes), "Edit", open(Page::Home));
+    l.button("Quick Settings layout", &format!("{} tiles · Device controls stay global", cfg.quick.tiles.len()), "Edit", open(Page::Quick));
+    let quiet = if cfg.alerts.do_not_disturb { "Do not disturb on" } else { "Do not disturb off" };
+    l.button("Notification preferences", &format!("{quiet} · {} muted", cfg.alerts.muted.len()), "Edit", open(Page::Alerts));
 }
 
 fn general(l: &mut List) {

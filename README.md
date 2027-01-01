@@ -2,7 +2,7 @@
 
 A Windows 11 taskbar and desktop shell written in Rust. The compact layout has a left-aligned launcher and apps, live window previews, a contextual center and a right-aligned notification area. It uses Win32, DirectWrite, Direct2D, Windows Composition and DWM. No browser engine or administrator access is required.
 
-**[Download VEYRA Native for Windows x64](https://github.com/AksAad/Veyra/releases/download/v0.6.5/Veyra-0.6.5-windows-x64.zip)** · [Release notes](https://github.com/AksAad/Veyra/releases/tag/v0.6.5) · [SHA-256](https://github.com/AksAad/Veyra/releases/download/v0.6.5/SHA256SUMS.txt)
+**[Download VEYRA Native for Windows x64](https://github.com/AksAad/Veyra/releases/download/v0.6.6/Veyra-0.6.6-windows-x64.zip)** · [Release notes](https://github.com/AksAad/Veyra/releases/tag/v0.6.6) · [SHA-256](https://github.com/AksAad/Veyra/releases/download/v0.6.6/SHA256SUMS.txt)
 
 ![Compact taskbar rendered at 125%](native/screens/bar.png)
 
@@ -29,15 +29,27 @@ See [first steps, privacy and recovery](native/START-HERE.txt).
 
 An idle center stays clear. Timer, music and notification controls appear when relevant. The dock uses compositor springs and observes the Windows animation setting. Futura is used if available, with a Segoe UI Variable fallback. No font is bundled.
 
+## Power
+
+Open **Quick Settings → Power**. Choose **Power efficiency**, **Balanced** or **Performance**. On supported laptops, set **On battery** and **Plugged in** separately. Veyra reads back the selection from Windows. Some power plans restrict these controls.
+
+The battery symbol indicates when Windows battery saver is active. Use the gear beside the battery percentage for Windows saver settings. Power modes and battery saver apply across all workspaces.
+
+![Power settings with battery saver enabled and separate AC and battery preferences](native/screens/power-saver.png)
+
 ## Workspaces
 
 Open **Settings → Workspaces** or type `workspace coding` in Start. Personal keeps your current setup. Coding, Work, Study and Gaming start with your layout and their own accent and focus duration. Change settings while a workspace is active to keep them there. Use **Duplicate** to copy a setup, including any saved window layout, or **New** to start with defaults. Rename with Enter. Use the arrows to reorder the switcher. Switch away before deleting a workspace.
 
 - **Per workspace** — taskbar and Start pins, hidden apps, monitor rules, hover size, appearance, status controls, Quick Settings tiles, Home layout, focus duration and alert preferences.
-- **Shared** — clipboard history, notes, accounts, permissions, keyboard shortcuts and Windows integration.
+- **Shared** — Windows power preferences, battery saver, clipboard history, notes, accounts, permissions, keyboard shortcuts and Windows integration.
 - **Window layout** — select **Save** to remember the current visible app positions. Select **Restore** to apply them to matching open windows. Switching alone never requests a restore, launches apps or closes them. Missing, minimized and ambiguous windows are skipped. A disconnected display falls back to the primary screen.
 
-![Workspace controls in Veyra Settings](native/screens/settings-workspaces.png)
+Scroll down in Workspaces for a summary of the current profile and links to edit its app pins, taskbar, appearance, focus duration, quick tiles and notifications.
+
+| Switch workspaces | Current workspace settings |
+| --- | --- |
+| ![Workspace controls in Veyra Settings](native/screens/settings-workspaces.png) | ![What the active profile stores](native/screens/workspace-summary.png) |
 
 ## Make the taskbar yours
 
@@ -81,4 +93,4 @@ cargo build --release --locked -p smooth-shell
 
 Quit the running shell before the live test. Run `./scripts/package.ps1` from the repository root to test and package Native, Classic and Modules separately. Root-level `cargo run` builds Classic.
 
-The Native distribution is [GPL-3.0-only](native/LICENSE). The [root MIT license](LICENSE) applies to Classic and Modules. [Source archive for this release](https://github.com/AksAad/Veyra/archive/refs/tags/v0.6.5.zip).
+The Native distribution is [GPL-3.0-only](native/LICENSE). The [root MIT license](LICENSE) applies to Classic and Modules. [Source archive for this release](https://github.com/AksAad/Veyra/archive/refs/tags/v0.6.6.zip).

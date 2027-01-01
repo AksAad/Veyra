@@ -1,6 +1,6 @@
 # VEYRA Native
 
-This directory is a modified distribution of [Smooth by Smooth contributors](https://github.com/fursonek/smooth/tree/bbcdaf1a2dc7febc5678e9939f3511c590cc67dc). The VEYRA workspace version is 0.6.5. The upstream revision also contains changes planned for 0.7.0. Its [design notes](docs/DESIGN.md) and [changelog](CHANGELOG.md) describe the original software.
+This directory is a modified distribution of [Smooth by Smooth contributors](https://github.com/fursonek/smooth/tree/bbcdaf1a2dc7febc5678e9939f3511c590cc67dc). The VEYRA workspace version is 0.6.6. The upstream revision also contains changes planned for 0.7.0. Its [design notes](docs/DESIGN.md) and [changelog](CHANGELOG.md) describe the original software.
 
 Smooth contributors retain copyright in their work. VEYRA Native as a whole is licensed under [GPL-3.0-only](LICENSE). The individual motion, shapes and compose manifests retain their upstream dual licenses. The repository root MIT license covers the separate original VEYRA implementation and Modules. It does not cover this derivative.
 
@@ -17,6 +17,8 @@ Smooth contributors retain copyright in their work. VEYRA Native as a whole is l
 - See the git history for individual changes. The corresponding source and build scripts are provided in the tagged repository alongside the binary release.
 
 ## Build from source
+
+Veyra 0.6.6 shows battery saver in the compact taskbar, exposes Windows power efficiency separately for each supported source and adds a summary of the active workspace.
 
 Veyra 0.6.5 anchors app icons to their buttons during magnification and adjusts the spacing and spring response.
 
