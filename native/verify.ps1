@@ -1,5 +1,5 @@
 # Run from the native directory in a fresh PowerShell 7 process on an English Windows desktop.
-param([ValidateSet('fast','release')][string]$Profile = 'fast', [switch]$Replace, [switch]$Crash)
+param([ValidateSet('fast','release')][string]$Profile = 'fast', [switch]$Replace, [switch]$Crash, [switch]$MeasureDock)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/desktop-probe.ps1"
 if ($Crash -and !$Replace){throw 'Crash check requires replacement'}
@@ -67,6 +67,10 @@ try {
     Assert-VeyraControl '^Start$'
     Assert-VeyraControl '^Search$'
     Assert-VeyraControl '^Task View$'
+    if($MeasureDock){
+        & "$PSScriptRoot/measure-dock.ps1" -Window $h -Explorer (Find-VeyraNode '^Explorer(,|$)|^File Explorer(,|$)') -Search (Find-VeyraNode '^Search$')
+        Send-VeyraEscape
+    }
     Assert-VeyraPanel '^Workspaces, Personal$' '^Manage workspaces$'
     Invoke-VeyraButton '^Coding$'
     Invoke-VeyraButton '^Workspaces, Coding$'

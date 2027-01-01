@@ -1,5 +1,5 @@
 VEYRA Native for Windows 11 x64
-Version 0.6.4
+Version 0.6.5
 
 Starting veyra.exe replaces the Windows taskbar for this session.
 Explorer stays running. To keep the Windows taskbar and shortcuts, use
@@ -54,5 +54,5 @@ update checks contact their providers. Avoid competing taskbar replacements.
 
 See NOTICE.md, TESTING.md and LICENSE for details. This GPL-3.0-only build
 derives from Smooth by Smooth contributors. Source and build scripts
-https://github.com/AksAad/Veyra/tree/v0.6.4/native
-https://github.com/AksAad/Veyra/archive/refs/tags/v0.6.4.zip
+https://github.com/AksAad/Veyra/tree/v0.6.5/native
+https://github.com/AksAad/Veyra/archive/refs/tags/v0.6.5.zip

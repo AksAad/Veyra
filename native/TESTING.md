@@ -1,4 +1,14 @@
-# Native 0.6.4 checks
+# Native 0.6.5 checks
+
+## Dock motion
+
+The dock tests cover a four-icon sweep and reversal at 60, 120, 144 and 240 simulated samples per second. They check all three motion speeds, reduced motion, top and bottom pivots, and spacing across both layouts at every supported integer icon size and 5% hover step.
+
+At 125% display scaling with the default 150% hover size, the visible Explorer folder measured 30 px at rest, 44 px under the pointer, 38 px one slot away and 30 px two slots away. It returned to 44 px when the pointer reversed and 30 px on exit. Its horizontal centre stayed at pixel 26 in the sampled button. The same off-centre probe on 0.6.4 moved the folder by 5 px. The probe measures sampled positions on one desktop. Frame timing may vary.
+
+On an English Windows desktop with animations enabled, the standard yellow Explorer icon followed by two app buttons and an unobstructed taskbar, run `./verify.ps1 -Profile release -MeasureDock`. The optional check sends pointer movement to the isolated preview and measures the folder inside its button before, during and after hover. It does not move the global cursor or save screenshots.
+
+## 0.6.4 checks
 
 ## Workspaces
 
