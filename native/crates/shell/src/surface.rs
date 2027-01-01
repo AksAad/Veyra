@@ -43,15 +43,14 @@ fn tile(k: f32) -> f32 {
 }
 /// How wide the edge is that a list can be dragged by.
 const GRIP: f32 = 8.0;
-#[cfg(test)]
-const GROWTH: f32 = 1.5;
 
-/// A point outside the image lifts the whole icon off its running indicator.
+/// Grow away from the taskbar edge. The facing edge stays under the
+/// pointer even at 200%, leaving the running indicator uncovered.
 fn dock_origin(height: f32, edge: Edge) -> f32 {
     if edge == Edge::Bottom {
-        height * 1.42
+        height
     } else {
-        -height * 0.42
+        0.0
     }
 }
 
@@ -248,7 +247,7 @@ impl Body {
 /// A sprite on screen. A picture has two parts: the outer one glides to its place and grows under
 /// the pointer, the picture inside gives way and hops.
 struct Live {
-    lens: Option<(f32, Edge)>,
+    lens: Option<(f32, Edge, f32)>,
     sprite: Sprite,
     pic: Option<(ContainerVisual, Layer)>,
     dot: Option<Frame>,
@@ -550,16 +549,14 @@ impl Page {
                         l.visual.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: ground, Z: 0.0 })?;
                     }
                     let bar = &cx.st.cfg.bar;
-                    let lens = (s.magnify && bar.magnify && !cx.motion.reduced).then_some((bar.hover_scale(), bar.edge));
+                    let lens = (s.magnify && bar.magnify && !cx.motion.reduced).then(|| (bar.hover_scale(), bar.edge, views::bar::hover_reach(cx.st) * k));
                     if fresh || changed || lens != live.lens {
                         holder.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: dock_origin(r.h, cx.st.cfg.bar.edge), Z: 0.0 })?;
-                        if let Some((growth, _)) = lens {
-                            cx.lens.attach(&holder.cast()?, &l.visual.cast()?, 94.0 * k, growth)?;
+                        if let Some((growth, _, reach)) = lens {
+                            cx.lens.attach(&holder.cast()?, reach, growth)?;
                         } else if live.lens.is_some() {
                             holder.StopAnimation(h!("Scale"))?;
                             holder.SetScale(Vector3 { X: 1.0, Y: 1.0, Z: 1.0 })?;
-                            l.visual.StopAnimation(h!("Offset.X"))?;
-                            l.visual.SetOffset(Vector3::default())?;
                         }
                         live.lens = lens;
                     }
@@ -1021,11 +1018,19 @@ mod tests {
     use super::*;
     #[test]
     fn dock_scales_away_from_the_edge_without_hiding_the_indicator() {
-        let h = 24.0;
-        let lift = (dock_origin(h, Edge::Bottom) - h) * (GROWTH - 1.0);
-        assert!((4.0..6.0).contains(&lift));
-        assert!((lift + dock_origin(h, Edge::Top) * (GROWTH - 1.0)).abs() < 0.001);
-        assert!(h * GROWTH < 44.0);
+        for h in [16.0, 26.0, 32.0] {
+            for scale in [1.1, 1.5, 2.0] {
+                let map = |edge, y: f32| {
+                    let pivot = dock_origin(h, edge);
+                    pivot + (y - pivot) * scale
+                };
+                assert_eq!(map(Edge::Bottom, h), h);
+                assert_eq!(map(Edge::Top, 0.0), 0.0);
+                assert!(map(Edge::Bottom, h / 2.0) < h / 2.0);
+                assert!(map(Edge::Top, h / 2.0) > h / 2.0);
+                assert!((map(Edge::Bottom, h / 2.0) + map(Edge::Top, h / 2.0) - h).abs() < 0.001);
+            }
+        }
     }
     #[test]
     fn tray_hover_slides_in_both_directions_at_110_dpi() {

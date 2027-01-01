@@ -638,11 +638,22 @@ fn places(r: Rect, icon: f32, edge: Edge) -> (Rect, f32) {
 }
 
 pub fn slot(st: &State) -> f32 {
-    if st.cfg.bar.compact {
-        44.0
-    } else {
-        SLOT
-    }
+    let bar = &st.cfg.bar;
+    let standard: f32 = if bar.compact { 44.0 } else { SLOT };
+    // Reserve space once for unusually large icons. Hover never reflows the bar.
+    standard.max((bar.icon_size * (1.0 + bar.hover_scale()) / 2.0 + 2.0).ceil())
+}
+
+/// Use a broad wave unless two enlarged neighbours would collide. At the
+/// midpoint both have equal scale. Smoothstep rises at most 1.5 per unit,
+/// so this bound leaves space for both even at maximum magnification.
+pub fn hover_reach(st: &State) -> f32 {
+    let spacing = slot(st);
+    let b = &st.cfg.bar;
+    let growth = b.icon_size * (b.hover_scale() - 1.0);
+    let room = (spacing - b.icon_size - 2.0) / growth.max(0.01);
+    let fraction = ((room - 0.5) / 1.5).clamp(0.0, 0.25);
+    spacing / (1.0 - 2.0 * fraction)
 }
 fn search_width(ctx: Ctx) -> f32 {
     if ctx.w < 560.0 {
@@ -1032,6 +1043,37 @@ pub fn code(ui: &mut Ui) {
 mod tests {
     fn plain() -> smooth_platform::util::SystemLook {
         smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None }
+    }
+    #[test]
+    fn neighbouring_icons_share_a_seam_without_overlapping() {
+        use super::*;
+        let mut st = State::new(smooth_core::config::Config::desktop(), plain());
+        for compact in [true, false] {
+            st.cfg.bar.compact = compact;
+            for size in 16..=32 {
+                st.cfg.bar.icon_size = size as f32;
+                for percent in (110..=200).step_by(5) {
+                    st.cfg.bar.hover_percent = percent;
+                    let spacing = slot(&st);
+                    let reach = hover_reach(&st);
+                    let width = |d: f32| {
+                        let u = (1.0 - d.abs() / reach).max(0.0);
+                        size as f32 * (1.0 + (st.cfg.bar.hover_scale() - 1.0) * u * u * (3.0 - 2.0 * u))
+                    };
+                    for step in 0..=100 {
+                        let x = spacing * step as f32 / 100.0;
+                        let (a, b) = (width(x), width(spacing - x));
+                        assert!(spacing - 0.5 * (a + b) >= 1.99);
+                        if step < 50 {
+                            assert!(a > b);
+                        }
+                        if step == 50 {
+                            assert!((a - b).abs() < 0.001);
+                        }
+                    }
+                }
+            }
+        }
     }
     #[test]
     fn compact_buttons_dispatch_distinct_actions_without_moving_their_hit_targets() {

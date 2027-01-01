@@ -972,13 +972,12 @@ impl Overlay {
         let centre = app.filter(|_| !motion.reduced).and_then(|id| {
             let surface = self.surface(Slot::Bar(Island::Apps))?;
             surface.page.out.spots.iter().find(|s| s.pic.as_deref() == Some(id)).map(|s| {
-                let centre = s.r.cx();
-                // Ease through the inter-icon boundary while keeping the middle easy to target.
-                let delta = pointer.map_or(0.0, |x| x - surface.rect.x - centre);
-                (centre + delta.signum() * ((delta.abs() - 3.0).max(0.0) * 1.15).min(22.0)) * self.scale
+                // Use one continuous coordinate across the row, including the
+                // seams. Preview tiles have no bar pointer, so focus their owner.
+                pointer.map_or(s.r.cx(), |x| x - surface.rect.x) * self.scale
             })
         });
-        let _ = self.lens.aim(centre, motion.follow());
+        let _ = self.lens.aim(centre, motion);
     }
 
     pub fn levels(&self, v: &[f32; 5], time: Duration) {

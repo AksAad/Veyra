@@ -3,7 +3,7 @@
 use crate::gfx::{Gfx, Layer};
 use crate::glass::{fade, go, put, span, ui_color};
 use crate::painter::TextStyle;
-use smooth_motion::Spring;
+use smooth_motion::{Animated, Motion, Spring};
 use smooth_shapes::color::Color;
 use smooth_shapes::{rect, Rect};
 use std::cell::Cell;
@@ -278,51 +278,43 @@ impl Caret {
 pub struct Lens {
     pub props: CompositionPropertySet,
     target: Cell<Option<f32>>,
+    focus: Cell<Animated>,
 }
 impl Lens {
     pub fn new(gfx: &Gfx) -> Result<Lens> {
         let props = gfx.compositor.CreatePropertySet()?;
         props.InsertScalar(h!("x"), 0.0)?;
         props.InsertScalar(h!("k"), 0.0)?;
-        Ok(Lens { props, target: Cell::new(None) })
+        Ok(Lens { props, target: Cell::new(None), focus: Cell::new(Animated::new(0.0)) })
     }
     /// Let a visual centred at `x` (in the lens' coordinates) grow up to `max` times.
-    pub fn attach(&self, v: &Visual, icon: &Visual, reach: f32, max: f32) -> Result<()> {
+    pub fn attach(&self, v: &Visual, reach: f32, max: f32) -> Result<()> {
         let c = v.Compositor()?;
         let near = "Max(0, 1 - Abs(this.Target.Offset.X + this.Target.Size.X / 2 - l.x) / r)";
         let e = c.CreateExpressionAnimationWithExpression(&HSTRING::from(format!("Vector3(1 + l.k * m * {near} * {near} * (3 - 2 * {near}), 1 + l.k * m * {near} * {near} * (3 - 2 * {near}), 1)")))?;
         e.SetReferenceParameter(h!("l"), &self.props)?;
         e.SetScalarParameter(h!("r"), reach)?;
         e.SetScalarParameter(h!("m"), max - 1.0)?;
-        v.StartAnimation(h!("Scale"), &e)?;
-        // Push the artwork to either side of the pointer. The holder and its
-        // hit area stay fixed, so the displacement cannot feed back into focus.
-        let delta = "(holder.Offset.X + holder.Size.X / 2 - l.x)";
-        let side = format!("Max(0, 1 - Abs({delta}) / r)");
-        let shift = c.CreateExpressionAnimationWithExpression(&HSTRING::from(format!("l.k * m * {delta} * {side} * {side}")))?;
-        shift.SetReferenceParameter(h!("holder"), v)?;
-        shift.SetReferenceParameter(h!("l"), &self.props)?;
-        shift.SetScalarParameter(h!("r"), reach)?;
-        shift.SetScalarParameter(h!("m"), max - 1.0)?;
-        icon.StartAnimation(h!("Offset.X"), &shift)
+        // The horizontal centre always stays on the button, even mid-transition.
+        v.StartAnimation(h!("Scale"), &e)
     }
     /// Drive both the focus point and envelope on the compositor thread. Stable
     /// button centres avoid jitter when a magnified bitmap crosses the pointer.
-    pub fn aim(&self, at: Option<f32>, spring: Option<Spring>) -> Result<()> {
+    pub fn aim(&self, at: Option<f32>, motion: Motion) -> Result<()> {
         let previous = self.target.replace(at);
         if previous == at || previous.zip(at).is_some_and(|(a, b)| (a - b).abs() < 0.1) {
             return Ok(());
         }
         if let Some(x) = at {
-            if previous.is_some() {
-                go(&self.props, h!("x"), None, x, spring.map(|s| Spring { omega: s.omega * 2.4, zeta: 0.94 }), Duration::ZERO)?;
-            } else {
-                self.props.StopAnimation(h!("x"))?;
-                self.props.InsertScalar(h!("x"), x)?;
-            }
+            // Preserve both position and velocity when a new move interrupts
+            // the last one. On entry there is no previous pointer to chase.
+            let mut focus = self.focus.get();
+            let spring = previous.and(motion.dock_focus());
+            crate::glass::drive(&self.props.Compositor()?, &self.props, h!("x"), &mut focus, x, spring, std::time::Instant::now())?;
+            self.focus.set(focus);
         }
         if previous.is_some() != at.is_some() {
-            let envelope = spring.map(|s| Spring { omega: s.omega * 1.55, zeta: if at.is_some() { 0.82 } else { 0.98 } });
+            let envelope = motion.dock_zoom();
             go(&self.props, h!("k"), None, if at.is_some() { 1.0 } else { 0.0 }, envelope, Duration::ZERO)?;
         }
         Ok(())

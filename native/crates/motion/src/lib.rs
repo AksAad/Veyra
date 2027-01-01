@@ -179,7 +179,16 @@ impl Motion {
     pub fn retreat(&self) -> Option<Spring> {
         self.spring(19.0, 1.0)
     }
-    /// Selection rings, dragged things finding their place, icon magnification.
+    /// Track the pointer more closely than the zoom. Critical damping keeps a
+    /// quick reversal from carrying the peak past the cursor.
+    pub fn dock_focus(&self) -> Option<Spring> {
+        self.spring(46.0, 1.0)
+    }
+    /// Let the whole row ease in and out without bouncing on entry.
+    pub fn dock_zoom(&self) -> Option<Spring> {
+        self.spring(20.0, 1.0)
+    }
+    /// Selection rings and dragged things finding their place.
     pub fn follow(&self) -> Option<Spring> {
         self.spring(22.0, 0.82)
     }
@@ -311,9 +320,40 @@ mod tests {
     }
 
     #[test]
+    fn dock_tracks_a_sweep_and_reversal_without_bouncing() {
+        for speed in [Speed::Relaxed, Speed::Normal, Speed::Snappy] {
+            let m = Motion { speed, ..Default::default() };
+            let focus = m.dock_focus().unwrap();
+            let zoom = m.dock_zoom().unwrap();
+            assert!(focus.omega > zoom.omega);
+            for s in [focus, zoom] {
+                assert_eq!(s.overshoot(), 0.0);
+                let mut last = 0.0;
+                for frame in 1..=120 {
+                    let x = s.sample(0.0, 0.0, 1.0, frame as f32 / 120.0).0;
+                    assert!((last..=1.0).contains(&x));
+                    last = x;
+                }
+                assert!(last > 0.99);
+            }
+            for hz in [60, 120, 144, 240] {
+                let (mut x, mut v) = (0.0, 0.0);
+                for index in (0..=hz).chain((0..hz).rev()) {
+                    let cursor = index as f32 / hz as f32 * 176.0;
+                    (x, v) = focus.sample(x, v, cursor, 1.0 / hz as f32);
+                    assert!((0.0..=176.0).contains(&x));
+                    assert!((x - cursor).abs() < 12.0);
+                }
+                assert!(focus.sample(x, v, 0.0, 0.3).0.abs() < 0.02);
+            }
+        }
+    }
+
+    #[test]
     fn reduced_motion_is_instant() {
         let m = Motion { reduced: true, ..Default::default() };
         assert!(m.panel().is_none() && m.content_in().is_zero());
+        assert!(m.dock_focus().is_none() && m.dock_zoom().is_none());
         let mut a = Animated::new(0.0);
         a.go(Instant::now(), 5.0, m.panel());
         assert_eq!(a.value(Instant::now()), 5.0);

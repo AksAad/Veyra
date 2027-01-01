@@ -506,8 +506,8 @@ impl Bar {
         if !self.magnify {
             return 10.0;
         }
-        // Account for the lift and the scaled half-height above the centre.
-        (self.icon_size * (0.5 + 1.42 * (self.hover_scale() - 1.0)) - 12.0).max(16.0)
+        // Scaling pivots on the edge of the icon closest to the taskbar edge.
+        (self.icon_size * (self.hover_scale() - 0.5) - 12.0).max(16.0)
     }
     pub const ICON_SIZE_MAX: f32 = 32.0;
 }
